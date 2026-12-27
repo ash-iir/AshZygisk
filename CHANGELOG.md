@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (661-d109d5f-release)
+
+- zygiskd: keep the clean mount namespace when one unmount fails
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-659-cd40758...v1.0.0-661-d109d5f
+
+
 ## v1.0.0 (659-cd40758-release)
 
 - ptracer: restore zygote state on every injection failure path
