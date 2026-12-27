@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <string.h>
+#include <errno.h>
 
 #include <fcntl.h>
 #include <linux/un.h>
@@ -437,7 +438,9 @@ static int get_self_mnt_ns_fd(void) {
   int nsfd = read_fd(sockets[0]);
   close(sockets[0]);
 
-  waitpid(pid, NULL, 0);
+  /* FIX(F9): reap the helper, retrying on EINTR so a signal cannot leave it a
+     zombie. */
+  while (waitpid(pid, NULL, 0) == -1 && errno == EINTR) continue;
 
   return nsfd;
 }
