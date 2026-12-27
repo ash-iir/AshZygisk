@@ -395,12 +395,47 @@ DCL_HOOK_FUNC(int, property_get, const char *key, char *value, const char *defau
 
 #undef DCL_HOOK_FUNC
 
+/* FIX(F4): true when `page` lies inside a MAP_SHARED or memfd-backed VMA. Moving
+   such a page to a private backup and back (the stash below) splits that shared
+   mapping and drops the page out of it, so ART's later writes through the memfd
+   (since Android 12 it remaps boot-image methods over this range via
+   /memfd:/boot-image-methods.art) stop reaching the app. Reading /proc/self/maps
+   from zygote before fork is safe. */
+static bool art_page_is_shared_or_memfd(uintptr_t page) {
+  struct maps_info *mi = parse_maps("self");
+  if (!mi) return false; /* can't tell; fall back to the old stash behaviour */
+
+  bool shared = false;
+  for (size_t i = 0; i < mi->length; i++) {
+    struct map_entry *m = &mi->maps[i];
+    if (page >= m->start && page < m->end) {
+      if (!m->is_private) shared = true;
+      else if (m->path && (strstr(m->path, "memfd:") || strstr(m->path, "boot-image-methods"))) shared = true;
+
+      break;
+    }
+  }
+
+  free_maps(mi);
+
+  return shared;
+}
+
 static void stash_art_page(uintptr_t addr) {
   size_t pagesize = (size_t)getpagesize();
   uintptr_t page = addr & ~(pagesize - 1);
 
   for (size_t i = 0; i < jni_hook_list_count; i++) {
     if (jni_hook_list[i].orig == page) return;
+  }
+
+  /* FIX(F4): don't stash a shared/memfd-backed page. The method is still hooked
+     through RegisterNatives; we only accept a single dirtied page instead of
+     corrupting ART's shared boot-image-methods mapping. */
+  if (art_page_is_shared_or_memfd(page)) {
+    LOGD("ART page at %p is shared/memfd-backed; hooking without stashing", (void *)page);
+
+    return;
   }
 
   struct jni_hook_entry *tmp_jni_hook_list = realloc(jni_hook_list, (jni_hook_list_count + 1) * sizeof(struct jni_hook_entry));
