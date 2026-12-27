@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (700-709cdec-release)
+
+- fix(ptracer): F6 ignore syscall-stop markers in the stale-ptrace-message probe
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-699-f090a61...v1.0.0-700-709cdec
+
+
 ## v1.0.0 (699-f090a61-release)
 
 - fix(injector): F4 skip ART page stash when the page is shared/memfd-backed
