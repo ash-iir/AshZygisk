@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (648-3883f23-release)
+
+- ptracer: do not trust a stale injected state after zygote restarts
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-645-986b004...v1.0.0-648-3883f23
+
+
 ## v1.0.0 (645-986b004-release)
 
 - module: enable stealth toggles by default on first install
