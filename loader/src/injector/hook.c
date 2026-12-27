@@ -142,6 +142,11 @@ static struct rezygisk_module *zygisk_modules = NULL;
 static size_t zygisk_module_length = 0;
 
 static bool should_unmap_zygisk = false;
+/* INFO: Set in zygote when the early property_get unhook in hook_unloader() fails.
+           The flag is inherited by every child, so unhook_functions() retries the
+           unhook there and refuses to unmap libzygisk.so if the GOT slot in
+           libandroid_runtime.so still points into it. */
+static bool property_get_unhook_failed = false;
 static bool enable_unloader = false;
 
 /* INFO: Helper function to add to PLT hook list */
@@ -1730,15 +1735,26 @@ void hook_functions(void) {
 }
 
 static void hook_unloader(void) {
+  /* FIX(injector-audit F3): property_get stays hooked when its unhook fails, so
+       this runs again on every later call. Do the work only once. */
+  static bool done = false;
+  if (done) return;
+
   if (!plti_add_lib(&plti_ctx, "libart.so")) {
     LOGE("Failed to add libart.so to PLTI");
 
     return;
   }
 
+  done = true;
+
   PLT_HOOK_REGISTER("libart.so", pthread_attr_setstacksize, false);
 
-  PLT_HOOK_UNREGISTER("libandroid_runtime.so", property_get, false);
+  if (!PLT_HOOK_UNREGISTER("libandroid_runtime.so", property_get, false)) {
+    LOGE("Failed to unhook property_get early; libzygisk.so will not be unmapped unless a later unhook succeeds");
+
+    property_get_unhook_failed = true;
+  }
 
   /* INFO: Load modules early on (before system server fork) to spread through all Zygotes */
   if (!load_modules_only()) {
@@ -1761,4 +1777,17 @@ static void unhook_functions(void) {
     should_unmap_zygisk = false;
   }
   PLT_HOOK_UNREGISTER("libart.so", pthread_attr_setstacksize, false);
+
+  /* FIX(injector-audit F3): rz_cleanup() always asks for the unmap, but if the
+       early property_get unhook failed the GOT slot still points into this
+       library. Retry here; on failure hook_unregister() clears
+       should_unmap_zygisk, so the library stays mapped instead of crashing the
+       app on its next property_get call. */
+  if (property_get_unhook_failed) {
+    if (PLT_HOOK_UNREGISTER("libandroid_runtime.so", property_get, false)) {
+      property_get_unhook_failed = false;
+    } else {
+      should_unmap_zygisk = false;
+    }
+  }
 }
