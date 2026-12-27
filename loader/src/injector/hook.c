@@ -281,7 +281,7 @@ DCL_HOOK_FUNC(void, _ZNK18FileDescriptorInfo10ReopenFile, void *_this, void *fai
   const char *file_path = read_std_string(file_path_std_string);
   const int open_flags = *(const int *)((uintptr_t)_this + offsetof(struct FileDescriptorInfo, open_flags));
 
-  if (open_flags & O_PATH)
+  if ((open_flags & O_PATH) || !file_path)
     goto bypass_fd_check;
 
   if (strncmp(file_path, "/memfd:/boot-image-methods.art", strlen("/memfd:/boot-image-methods.art")) == 0)
