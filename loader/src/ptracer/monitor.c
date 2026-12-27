@@ -37,6 +37,11 @@
 
 #include "monitor.h"
 
+/* INFO: close_range has the same number on every architecture (Linux 5.9+). */
+#ifndef SYS_close_range
+#define SYS_close_range 436
+#endif
+
 #define SOCKET_NAME "init_monitor"
 #define LIVE_MODULE_DIR "/data/adb/modules/rezygisk"
 
@@ -263,6 +268,13 @@ static bool clean_zygote_next_mount_ns(pid_t pid) {
 
   pid_t helper = fork();
   if (helper == 0) {
+    /* FIX(ptracer-audit F9): the helper does not exec, so it inherited the
+         monitor's epoll, signalfd, timer and control socket fds. Close them
+         all; the helper only needs the namespace fd it opens below. */
+    if (syscall(SYS_close_range, 3, ~0U, 0) == -1) {
+      for (int fd = 3; fd < 1024; fd++) close(fd);
+    }
+
     int rc = 1;
     char ns_path[64];
     snprintf(ns_path, sizeof(ns_path), "/proc/%d/ns/mnt", pid);
@@ -284,8 +296,33 @@ static bool clean_zygote_next_mount_ns(pid_t pid) {
     }
     _exit(rc);
   } else if (helper > 0) {
+    /* FIX(ptracer-audit F9): a blocking waitpid stalled the whole monitor event
+         loop (with zygote_next and possibly init stopped) if the helper hung on
+         a mount syscall. Wait at most ~2 s, then kill and reap it. */
     int hstatus = 0;
-    while (waitpid(helper, &hstatus, 0) == -1 && errno == EINTR) {}
+    bool reaped = false;
+    for (int i = 0; i < 200; i++) {
+      pid_t r = waitpid(helper, &hstatus, WNOHANG);
+      if (r == helper) {
+        reaped = true;
+
+        break;
+      }
+
+      if (r == -1 && errno != EINTR) break;
+
+      usleep(10 * 1000);
+    }
+
+    if (!reaped) {
+      LOGW("zygote_next: helper for pid %d timed out, killing it", pid);
+
+      kill(helper, SIGKILL);
+      while (waitpid(helper, &hstatus, 0) == -1 && errno == EINTR) {}
+
+      return false;
+    }
+
     if (WIFEXITED(hstatus) && WEXITSTATUS(hstatus) == 0) {
       LOGI("zygote_next: cleaned mount namespace for pid %d", pid);
       return true;
