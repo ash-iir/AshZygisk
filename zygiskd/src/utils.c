@@ -871,6 +871,27 @@ static void privatize_peer_group_tail(void) {
 
     if (shared <= prefix && master <= prefix) continue;
 
+    /* FIX(#8): never privatize storage / vold-managed mounts. Making these
+       MS_PRIVATE stops later vold mount and unmount events (SD insert, user
+       unlock, a work profile started after boot) from propagating into cleaned
+       apps, and a missing shared: tag on exactly those entries is itself a
+       fingerprint. Leave their propagation intact. */
+    static const char *const keep_shared[] = {
+      "/mnt", "/storage", "/data/media", "/apex", "/data/user", "/data/user_de"
+    };
+    bool keep_propagation = false;
+    for (size_t k = 0; k < sizeof(keep_shared) / sizeof(keep_shared[0]); k++) {
+      size_t klen = strlen(keep_shared[k]);
+      if (strncmp(entry->target, keep_shared[k], klen) == 0 &&
+          (entry->target[klen] == '\0' || entry->target[klen] == '/')) {
+        keep_propagation = true;
+
+        break;
+      }
+    }
+
+    if (keep_propagation) continue;
+
     /* mount(2) only addresses the topmost mount at a path. Skip duplicate
        targets instead of accidentally privatizing the wrong mount. */
     bool duplicate_target = false;
