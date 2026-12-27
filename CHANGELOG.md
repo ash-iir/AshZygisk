@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (663-ed86038-release)
+
+- zygiskd: treat the first app after a zygote restart as first started
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-661-d109d5f...v1.0.0-663-ed86038
+
+
 ## v1.0.0 (661-d109d5f-release)
 
 - zygiskd: keep the clean mount namespace when one unmount fails
