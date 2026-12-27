@@ -1,5 +1,7 @@
 #include <string.h>
 #include <errno.h>
+#include <signal.h>
+#include <stdlib.h>
 
 #include <unistd.h>
 #include <sys/ioctl.h>
@@ -155,6 +157,56 @@ void ksu_get_existence(struct root_impl_state *state) {
   state->state = Supported;
 }
 
+/* INFO: The process that turned kernel_umount off and must turn it back on. Forked
+           children (companions, helpers) inherit the handlers below but must
+           never restore it while the daemon is still alive. */
+static pid_t kernel_umount_owner = 0;
+
+static void ksu_restore_kernel_umount_raw(void) {
+  if (kernel_umount_owner == 0 || getpid() != kernel_umount_owner || ksu_fd == -1) return;
+
+  struct ksu_set_feature_cmd cmd = {
+    .feature_id = 1, /* INFO: kernel_umount */
+    .value = 1
+  };
+
+  /* INFO: ioctl is async-signal-safe, so this also runs from a fatal signal handler. */
+  ioctl(ksu_fd, KSU_IOCTL_SET_FEATURE, &cmd);
+  kernel_umount_owner = 0;
+}
+
+static void ksu_fatal_signal_handler(int sig) {
+  ksu_restore_kernel_umount_raw();
+
+  /* INFO: SA_RESETHAND put the default action back; re-raise so the process
+           still dies (or dumps) exactly as it would have without us. */
+  raise(sig);
+}
+
+static void ksu_install_restore_handlers(void) {
+  static bool installed = false;
+  if (installed) return;
+  installed = true;
+
+  /* INFO: A normal exit() path restores it through atexit, a crash or a kill
+           signal through the handlers. Only SIGKILL cannot be caught; the
+           monitor then starts a new daemon, which sets it again on start. */
+  atexit(ksu_restore_kernel_umount_raw);
+
+  struct sigaction sa = { 0 };
+  sa.sa_handler = ksu_fatal_signal_handler;
+  sa.sa_flags = SA_RESETHAND;
+  sigemptyset(&sa.sa_mask);
+
+  const int sigs[] = { SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGFPE, SIGTERM, SIGHUP, SIGINT, SIGQUIT };
+  for (size_t i = 0; i < sizeof(sigs) / sizeof(sigs[0]); i++) {
+    struct sigaction old = { 0 };
+    if (sigaction(sigs[i], NULL, &old) == 0 && old.sa_handler != SIG_DFL) continue;
+
+    sigaction(sigs[i], &sa, NULL);
+  }
+}
+
 void ksu_set_kernel_umount(bool enabled) {
   if (!ksu_uses_new_ksuctl || ksu_fd == -1) return;
 
@@ -167,6 +219,18 @@ void ksu_set_kernel_umount(bool enabled) {
             default behaviour when the daemon goes away. */
   if (ioctl(ksu_fd, KSU_IOCTL_SET_FEATURE, &cmd) == -1) {
     LOGW("Failed to ioctl KSU_IOCTL_SET_FEATURE (%s): %s\n", enabled ? "enable" : "disable", strerror(errno));
+
+    return;
+  }
+
+  /* FIX(zygiskd-audit #5): kernel_umount was only turned back on by a clean exit,
+       so a crashed daemon left it off for the rest of the boot. Remember who
+       turned it off and restore it on any catchable exit. */
+  if (!enabled) {
+    kernel_umount_owner = getpid();
+    ksu_install_restore_handlers();
+  } else {
+    kernel_umount_owner = 0;
   }
 }
 
