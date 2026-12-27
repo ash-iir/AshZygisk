@@ -14,6 +14,7 @@
 
 #define LOG_TAG "zygisk-injector" LP_SELECT("32", "64")
 
+#include "entry_status.h"
 #include "misc.h"
 #include "utils.h"
 
@@ -176,7 +177,7 @@ bool inject_on_main(int pid, const char *lib_path, uintptr_t libc_init_target, u
     entry_flags,
     (long)remote_self_path
   };
-  remote_call(pid, &regs, injector_entry, (uintptr_t)libc_return_addr, args, 4);
+  uintptr_t entry_ret = remote_call(pid, &regs, injector_entry, (uintptr_t)libc_return_addr, args, 4);
 
   if (remote_self_path && path_aligned > 0) {
     void *zeros = calloc(1, path_aligned);
@@ -200,6 +201,19 @@ bool inject_on_main(int pid, const char *lib_path, uintptr_t libc_init_target, u
     set_regs(pid, &backup);
 
     return false;
+  }
+
+  /* FIX(ptracer-audit F3 / injector-audit F7): reaching the return address only
+       proves entry() returned. Check what it reported, and say so loudly when it
+       did not finish, instead of logging a silent success. The injection path is
+       kept as before (no new failure exit), so zygote starts either way. */
+  uint32_t entry_status = (uint32_t)entry_ret;
+  if (entry_status == ENTRY_STATUS_STAT_FAILED) {
+    LOGE("injector entry failed: could not stat its own library, no hooks were installed in pid %d", pid);
+  } else if (entry_status == ENTRY_STATUS_NO_DAEMON) {
+    LOGE("injector entry finished, but ReZygiskd could not be notified (pid %d)", pid);
+  } else if (entry_status != ENTRY_STATUS_OK) {
+    LOGE("injector entry returned an unexpected status 0x%x in pid %d", entry_status, pid);
   }
 
   backup.REG_IP = (long)libc_init_target;

@@ -1,8 +1,10 @@
 #include "daemon.h"
 #include "logging.h"
 #include "misc.h"
+#include "entry_status.h"
 
 #include <stdbool.h>
+#include <stdint.h>
 #include <string.h>
 #include <sys/stat.h>
 
@@ -14,7 +16,10 @@
 #define ENTRY_FLAG_CLEAR_PTRACE_MSG (1 << 2)
 
 __attribute__((visibility("default")))
-void entry(void *addr, size_t size, int flags, const char *lib_path) {
+/* FIX(ptracer-audit F3 / injector-audit F7): return a status to the tracer, which
+     used to treat reaching the return address as success even when entry() had
+     bailed out before installing any hook. */
+uint32_t entry(void *addr, size_t size, int flags, const char *lib_path) {
   bool is_tango = (flags & ENTRY_FLAG_TANGO) != 0;
   bool is_anon_mem = (flags & ENTRY_FLAG_ANON_MEM) != 0;
   bool clear_ptrace_msg = (flags & ENTRY_FLAG_CLEAR_PTRACE_MSG) != 0;
@@ -32,7 +37,7 @@ void entry(void *addr, size_t size, int flags, const char *lib_path) {
     if (stat(lib_path, &self_stat) != 0) {
       PLOGE("Failed to stat self library");
 
-      return;
+      return ENTRY_STATUS_STAT_FAILED;
     }
 
     self_dev = self_stat.st_dev;
@@ -56,8 +61,11 @@ void entry(void *addr, size_t size, int flags, const char *lib_path) {
   if (!rezygiskd_zygote_injected()) {
     LOGE("ReZygiskd is not running");
 
-    return;
+    /* INFO: Hooks are installed; only the daemon notification failed. */
+    return ENTRY_STATUS_NO_DAEMON;
   }
 
   LOGD("Zygisk library execution done, addr: %p, size: %zu", addr, size);
+
+  return ENTRY_STATUS_OK;
 }
