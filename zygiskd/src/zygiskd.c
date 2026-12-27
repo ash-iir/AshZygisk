@@ -8,6 +8,7 @@
 #include <poll.h>
 #include <signal.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <sys/wait.h>
 
 #include <linux/limits.h>
@@ -256,6 +257,22 @@ static bool is_process_in_mns_keep_list(const char *restrict process) {
   return matched;
 }
 
+/* INFO: Bounds how long one stalled peer can hold the single-threaded daemon. */
+#define CLIENT_IO_TIMEOUT_SEC 5
+#define COMPANION_START_TIMEOUT_SEC 10
+
+static void set_io_timeout(int fd, int seconds) {
+  struct timeval tv = {
+    .tv_sec = seconds,
+    .tv_usec = 0
+  };
+
+  if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)) == -1 ||
+      setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv)) == -1) {
+    LOGW("setsockopt timeout: %s", strerror(errno));
+  }
+}
+
 static int spawn_companion(const char *restrict name, int lib_fd) {
   int sockets[2];
   /* FIX: SOCK_CLOEXEC; the daemon end leaked into every later companion. The
@@ -309,6 +326,9 @@ static int spawn_companion(const char *restrict name, int lib_fd) {
       return -1;
     }
 
+    /* INFO: A companion that hangs while loading must not block the daemon forever. */
+    set_io_timeout(daemon_fd, COMPANION_START_TIMEOUT_SEC);
+
     uint8_t response = 0;
     ssize_t ret = read_uint8_t(daemon_fd, &response);
     if (ret <= 0) {
@@ -318,6 +338,8 @@ static int spawn_companion(const char *restrict name, int lib_fd) {
 
       return -1;
     }
+
+    set_io_timeout(daemon_fd, 0);
 
     switch (response) {
       /* INFO: Even without any entry, we should still just deal with it */
@@ -459,17 +481,42 @@ void zygiskd_start(char *restrict argv[]) {
   sigaction(SIGPIPE, &sa, NULL);
 
   bool first_process = true;
+  unsigned int accept_backoff_ms = 0;
   while (1) {
     /* FIX: SOCK_CLOEXEC so client sockets are not inherited by exec'd companions
             (fds still travel to companions via SCM_RIGHTS, unaffected). */
     int client_fd = accept4(socket_fd, NULL, NULL, SOCK_CLOEXEC);
     if (client_fd == -1) {
-      if (errno == EINTR) continue;
+      int accept_errno = errno;
+      if (accept_errno == EINTR) continue;
 
-      LOGE("accept: %s", strerror(errno));
+      /* INFO: Transient failures must not take the daemon down with them. */
+      if (accept_errno == ECONNABORTED || accept_errno == EPROTO || accept_errno == EAGAIN) {
+        LOGW("accept: %s, retrying", strerror(accept_errno));
+
+        continue;
+      }
+
+      if (accept_errno == EMFILE || accept_errno == ENFILE ||
+          accept_errno == ENOBUFS || accept_errno == ENOMEM) {
+        accept_backoff_ms = accept_backoff_ms == 0 ? 50 : accept_backoff_ms * 2;
+        if (accept_backoff_ms > 1000) accept_backoff_ms = 1000;
+
+        LOGW("accept: %s, retrying in %u ms", strerror(accept_errno), accept_backoff_ms);
+
+        usleep(accept_backoff_ms * 1000);
+
+        continue;
+      }
+
+      LOGE("accept: %s", strerror(accept_errno));
 
       break;
     }
+
+    accept_backoff_ms = 0;
+
+    set_io_timeout(client_fd, CLIENT_IO_TIMEOUT_SEC);
 
     uint8_t action8 = 0;
     ssize_t len = read_uint8_t(client_fd, &action8);
@@ -663,7 +710,8 @@ void zygiskd_start(char *restrict argv[]) {
           }
         }
 
-        if (module->companion <= -1) {
+        /* INFO: -2 means the module has no companion entry; do not respawn it on every request. */
+        if (module->companion == -1) {
           module->companion = spawn_companion(module->name, module->lib_fd);
 
           if (module->companion >= 0) {
@@ -684,6 +732,9 @@ void zygiskd_start(char *restrict argv[]) {
         if (module->companion >= 0) {
           LOGI(" - Sending companion fd socket of module \"%s\"", module->name);
 
+          /* INFO: The companion owns this socket from now on; drop the daemon-side timeouts. */
+          set_io_timeout(client_fd, 0);
+
           if (write_fd(module->companion, client_fd) == -1) {
             LOGE(" - Failed to send companion fd socket of module \"%s\"", module->name);
 
@@ -694,7 +745,8 @@ void zygiskd_start(char *restrict argv[]) {
             module->companion = -1;
           }
         } else {
-          LOGE(" - Failed to spawn companion for module \"%s\"", module->name);
+          if (module->companion != -2)
+            LOGE(" - Failed to spawn companion for module \"%s\"", module->name);
 
           ret = write_uint8_t(client_fd, 0);
           ASSURE_SIZE_WRITE("RequestCompanionSocket", "response", ret, sizeof(uint8_t), break);

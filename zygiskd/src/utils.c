@@ -204,7 +204,7 @@ int unix_listener_from_path(const char *restrict path) {
     return -1;
   }
 
-  if (listen(socket_fd, 2) == -1) {
+  if (listen(socket_fd, SOMAXCONN) == -1) {
     LOGE("listen: %s", strerror(errno));
 
     close(socket_fd);
