@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.0 (631-a4d2336-release)
+
+- fix(scripts): remove settings flags on uninstall
+- fix(scripts): add the built-in Zygisk warning to module.prop only once
+- fix(ptracer): stop status prefixes from stacking in module.prop on reload
+- fix(ptracer): escape state.json strings and replace the file atomically
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-626-264d8b7...v1.0.0-631-a4d2336
+
+
 ## v1.0.0 (626-264d8b7-release)
 
 - fix(ptracer): do not abort injection when the ptrace message cannot be read
