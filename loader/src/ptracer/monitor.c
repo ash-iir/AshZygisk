@@ -53,7 +53,6 @@ static bool ensure_daemon_created(bool is_64bit);
 static void reload_daemons(void);
 static bool prepare_environment(void);
 
-const char *monitor_stop_reason = NULL;
 static bool zygote_next_cleaned = false;
 static pid_t zygote_next_pid = -1;
 static int zygote_poll_timer_fd = -1;
@@ -79,6 +78,61 @@ enum ptracer_tracing_state {
 };
 
 enum ptracer_tracing_state tracing_state = TRACING;
+
+/* INFO: Why the monitor stopped (or is stopping) tracing init. An enum instead of
+           comparing strings, so the auto-detach checks cannot drift from the text. */
+enum monitor_stop_reason {
+  STOP_REASON_NONE,
+  STOP_REASON_USER,
+  STOP_REASON_AUTO_DETACH,
+  STOP_REASON_ZYGOTE_CRASHED,
+  STOP_REASON_DAEMON_DOWN
+};
+
+static enum monitor_stop_reason stop_reason = STOP_REASON_NONE;
+
+/* INFO: Set when PTRACE_INTERRUPT on init succeeded and cleared only when init's
+           PTRACE_EVENT_STOP arrives. While it is set a second interrupt must not
+           be sent and no new detach may start, otherwise a user STOP racing the
+           auto-detach can detach init while the monitor still thinks it traces. */
+static bool init_interrupt_pending = false;
+
+static const char *stop_reason_str(enum monitor_stop_reason reason) {
+  switch (reason) {
+    case STOP_REASON_USER: return "user requested";
+    case STOP_REASON_AUTO_DETACH: return "auto-detached";
+    case STOP_REASON_ZYGOTE_CRASHED: return "Zygote crashed";
+    case STOP_REASON_DAEMON_DOWN: return "ReZygiskd not running";
+    case STOP_REASON_NONE: break;
+  }
+
+  return NULL;
+}
+
+/* INFO: Ask init to stop so it can be detached on its PTRACE_EVENT_STOP. When an
+           interrupt is already pending only the reason is updated (a user or
+           error stop overrides an auto-detach, so a later zygote exit does not
+           re-seize init behind the user's back). */
+static bool request_init_stop(enum monitor_stop_reason reason) {
+  if (init_interrupt_pending) {
+    if (reason != STOP_REASON_AUTO_DETACH) stop_reason = reason;
+    tracing_state = STOPPING;
+
+    return true;
+  }
+
+  if (ptrace(PTRACE_INTERRUPT, 1, 0, 0) == -1) {
+    PLOGE("failed to interrupt init (%s)", stop_reason_str(reason));
+
+    return false;
+  }
+
+  init_interrupt_pending = true;
+  tracing_state = STOPPING;
+  stop_reason = reason;
+
+  return true;
+}
 
 static bool unmount_root_mounts_in_current_ns(void) {
   FILE *fp = fopen("/proc/self/mountinfo", "r");
@@ -711,27 +765,28 @@ static void handle_zygote_exit(struct rezygiskd_status *status, const char *abi_
   unwatch_zygote_pid(status);
   status->zygote_pid = -1;
 
-  if (tracing_state == STOPPED && monitor_stop_reason && strcmp(monitor_stop_reason, "auto-detached") == 0) {
+  if (tracing_state == STOPPED && stop_reason == STOP_REASON_AUTO_DETACH) {
     LOGI("Watched Zygote%s (pid %d) exited while auto-detached, re-seizing init for soft-reboot recovery", abi_str, dead_pid);
 
     if (ptrace(PTRACE_SEIZE, 1, 0, PTRACE_O_TRACEFORK) == -1) {
       PLOGE("failed to re-seize init after Zygote%s exit", abi_str);
       return;
     }
+    init_interrupt_pending = false;
 
     status->zygote_injected = false;
     maybe_reset_zygote_next_state();
-    monitor_stop_reason = NULL;
+    stop_reason = STOP_REASON_NONE;
     tracing_state = TRACING;
 
     update_status(NULL);
     schedule_soft_reboot_nudge();
-  } else if (tracing_state == STOPPING && monitor_stop_reason && strcmp(monitor_stop_reason, "auto-detached") == 0) {
+  } else if (tracing_state == STOPPING && stop_reason == STOP_REASON_AUTO_DETACH) {
     LOGI("Watched Zygote%s (pid %d) exited during auto-detach, resuming tracing", abi_str, dead_pid);
 
     status->zygote_injected = false;
     maybe_reset_zygote_next_state();
-    monitor_stop_reason = NULL;
+    stop_reason = STOP_REASON_NONE;
     tracing_state = TRACING;
 
     update_status(NULL);
@@ -913,9 +968,10 @@ void rezygiskd_listener_callback() {
         if (tracing_state == STOPPING) {
           LOGI("Continue tracing init");
 
-          monitor_stop_reason = NULL;
+          /* INFO: The interrupt already sent stays pending; init's event stop
+                     then only clears it because the state is TRACING again. */
+          stop_reason = STOP_REASON_NONE;
           tracing_state = TRACING;
-          monitor_stop_reason = NULL;
         } else if (tracing_state == STOPPED) {
           LOGI("Start tracing init");
 
@@ -925,8 +981,9 @@ void rezygiskd_listener_callback() {
           if (ptrace(PTRACE_SEIZE, 1, 0, PTRACE_O_TRACEFORK) == -1) {
             PLOGE("failed to seize init on START");
           } else {
+            init_interrupt_pending = false;
             tracing_state = TRACING;
-            monitor_stop_reason = NULL;
+            stop_reason = STOP_REASON_NONE;
           }
         }
 
@@ -935,20 +992,21 @@ void rezygiskd_listener_callback() {
         break;
       }
       case STOP: {
-        if (tracing_state == TRACING) {
+        if (tracing_state == TRACING || (tracing_state == STOPPING && init_interrupt_pending)) {
           LOGI("Stop tracing requested");
 
           /* FIX: only enter STOPPING if the interrupt was delivered; detach
                    happens solely on init's PTRACE_EVENT_STOP, so a failed
-                   interrupt left us wedged in STOPPING forever. */
-          if (ptrace(PTRACE_INTERRUPT, 1, 0, 0) == -1) {
-            PLOGE("failed to interrupt init for STOP");
+                   interrupt left us wedged in STOPPING forever. A STOP racing a
+                   pending auto-detach reuses that interrupt and only marks the
+                   stop as user requested. */
+          if (!request_init_stop(STOP_REASON_USER)) break;
 
-            break;
-          }
-
-          tracing_state = STOPPING;
-          monitor_stop_reason = "user requested";
+          update_status(NULL);
+        } else if (tracing_state == STOPPED && stop_reason == STOP_REASON_AUTO_DETACH) {
+          /* INFO: Already detached for stealth; record the user's stop so a later
+                     zygote exit does not re-seize init. */
+          stop_reason = STOP_REASON_USER;
 
           update_status(NULL);
         }
@@ -959,7 +1017,7 @@ void rezygiskd_listener_callback() {
         LOGI("Prepare for exit ...");
 
         tracing_state = EXITING;
-        monitor_stop_reason = "user requested";
+        stop_reason = STOP_REASON_USER;
 
         update_status(NULL);
         monitor_events_stop();
@@ -1290,9 +1348,7 @@ static void reload_daemons(void) {
     if (should_stop_inject ## abi()) {                                \
       LOGW("Zygote" # abi " restart too much times, stop injecting"); \
                                                                       \
-      tracing_state = STOPPING;                                       \
-      monitor_stop_reason = "Zygote crashed";                         \
-      ptrace(PTRACE_INTERRUPT, 1, 0, 0);                              \
+      request_init_stop(STOP_REASON_ZYGOTE_CRASHED);                  \
                                                                       \
       break;                                                          \
     }                                                                 \
@@ -1300,9 +1356,7 @@ static void reload_daemons(void) {
     if (!ensure_daemon_created(is_64)) {                              \
       LOGW("ReZygiskd " #abi "-bit not running, stop injecting");     \
                                                                       \
-      tracing_state = STOPPING;                                       \
-      monitor_stop_reason = "ReZygiskd not running";                  \
-      ptrace(PTRACE_INTERRUPT, 1, 0, 0);                              \
+      request_init_stop(STOP_REASON_DAEMON_DOWN);                     \
                                                                       \
       break;                                                          \
     }                                                                 \
@@ -1316,9 +1370,7 @@ static void reload_daemons(void) {
     if (should_stop_inject32()) {                                  \
       LOGW("Tango restart too many times, stop injecting");        \
                                                                    \
-      tracing_state = STOPPING;                                    \
-      monitor_stop_reason = "Zygote crashed";                      \
-      ptrace(PTRACE_INTERRUPT, 1, 0, 0);                           \
+      request_init_stop(STOP_REASON_ZYGOTE_CRASHED);               \
                                                                    \
       break;                                                       \
     }                                                              \
@@ -1326,9 +1378,7 @@ static void reload_daemons(void) {
     if (!ensure_daemon_created(false)) {                           \
       LOGW("ReZygiskd 32-bit not running, stop injecting");        \
                                                                    \
-      tracing_state = STOPPING;                                    \
-      monitor_stop_reason = "ReZygiskd not running";               \
-      ptrace(PTRACE_INTERRUPT, 1, 0, 0);                           \
+      request_init_stop(STOP_REASON_DAEMON_DOWN);                  \
                                                                    \
       break;                                                       \
     }                                                              \
@@ -1429,6 +1479,8 @@ void sigchld_listener_callback() {
 
           LOGV("Forked %ld", child_pid);
         } else if (STOPPED_WITH(SIGTRAP, PTRACE_EVENT_STOP) && tracing_state == STOPPING) {
+          init_interrupt_pending = false;
+
           if (ptrace(PTRACE_DETACH, 1, 0, 0) == -1) PLOGE("failed to detach init");
 
           tracing_state = STOPPED;
@@ -1438,6 +1490,10 @@ void sigchld_listener_callback() {
           update_status(NULL);
 
           continue;
+        } else if (STOPPED_WITH(SIGTRAP, PTRACE_EVENT_STOP)) {
+          /* INFO: The stop was cancelled (START) before init stopped; this event
+                     stop answers that interrupt, so it is no longer pending. */
+          init_interrupt_pending = false;
         }
 
         if (WIFSTOPPED(sigchld_status)) {
@@ -1635,6 +1691,8 @@ static char post_section[1024];
 
 static void maybe_auto_detach_init(void) {
   if (tracing_state != TRACING) return;
+  /* INFO: An interrupt from a cancelled stop is still in flight; wait for its event stop. */
+  if (init_interrupt_pending) return;
   if (access(AUTO_DETACH_INIT_TOGGLE, F_OK) != 0) return;
 
   char ro_zygote[PROP_VALUE_MAX] = { 0 };
@@ -1689,14 +1747,9 @@ static void maybe_auto_detach_init(void) {
   zygote_next_defer_since = 0;
   zygote_next_defer_logged = false;
 
-  if (ptrace(PTRACE_INTERRUPT, 1, 0, 0) == -1) {
-    PLOGE("failed to interrupt init for auto-detach");
-    return;
-  }
+  if (!request_init_stop(STOP_REASON_AUTO_DETACH)) return;
 
   LOGI("All supported zygotes injected, auto-detaching from init");
-  tracing_state = STOPPING;
-  monitor_stop_reason = "auto-detached";
   update_status(NULL);
 }
 
@@ -1766,7 +1819,7 @@ static bool update_status(const char *message) {
     }
     case STOPPING: [[fallthrough]];
     case STOPPED: {
-      if (monitor_stop_reason && strcmp(monitor_stop_reason, "auto-detached") == 0) {
+      if (stop_reason == STOP_REASON_AUTO_DETACH) {
         strlcat(status_text, "✅(detached)", sizeof(status_text));
       } else {
         strlcat(status_text, "⛔", sizeof(status_text));
@@ -1803,9 +1856,9 @@ static bool update_status(const char *message) {
 
     fprintf(json, "  \"monitor\": {\n");
     fprintf(json, "    \"state\": \"%d\"", tracing_state);
-    if (monitor_stop_reason) {
+    if (stop_reason_str(stop_reason)) {
       fprintf(json, ",\n    \"reason\": ");
-      json_write_string(json, monitor_stop_reason);
+      json_write_string(json, stop_reason_str(stop_reason));
       fprintf(json, "\n");
     } else {
       fprintf(json, "\n");
