@@ -602,6 +602,84 @@ static bool ensure_watching_live_zygote(struct rezygiskd_status *status, bool is
   return false;
 }
 
+/* INFO: A monitor that starts while a zygote is already running, without having
+           injected it (it was (re)started after a zygote restart, or the state of
+           the previous monitor proved stale), has no exec event to catch: that
+           zygote and every app it forks stay without Zygisk until the next zygote
+           restart. Restart that zygote once while init is seized, so the monitor
+           catches the new exec and injects it, the same way the soft-reboot race
+           in soft_reboot_nudge_callback is handled. Runs once, a few seconds after
+           startup. Creating /data/adb/rezygisk_no_self_heal turns it off. */
+#define NO_SELF_HEAL_TOGGLE "/data/adb/rezygisk_no_self_heal"
+
+static int startup_self_heal_fd = -1;
+
+static void startup_self_heal_callback(void) {
+  uint64_t expirations = 0;
+  if (startup_self_heal_fd >= 0) {
+    while (read(startup_self_heal_fd, &expirations, sizeof(expirations)) == (ssize_t)sizeof(expirations)) {}
+
+    if (monitor_epoll_fd >= 0) epoll_ctl(monitor_epoll_fd, EPOLL_CTL_DEL, startup_self_heal_fd, NULL);
+    close(startup_self_heal_fd);
+    startup_self_heal_fd = -1;
+  }
+
+  if (tracing_state != TRACING) return;
+  if (access(NO_SELF_HEAL_TOGGLE, F_OK) == 0) return;
+
+  char ro_zygote[PROP_VALUE_MAX] = { 0 };
+  __system_property_get("ro.zygote", ro_zygote);
+
+  struct {
+    struct rezygiskd_status *status;
+    const char *name;
+    bool expected;
+  } abis[2] = {
+    { &status64, "zygote64", strstr(ro_zygote, "64") != NULL },
+    { &status32, "zygote", strstr(ro_zygote, "32") != NULL || strcmp(ro_zygote, "zygote") == 0 }
+  };
+
+  for (int i = 0; i < 2; i++) {
+    if (!abis[i].expected) continue;
+
+    struct rezygiskd_status *status = abis[i].status;
+    if (status->zygote_injected || status->zygote_pid > 0) continue;
+
+    pid_t live = find_init_child_by_cmdline(abis[i].name);
+    if (live <= 0) continue;
+
+    LOGI("Live %s (pid %d) was not injected by this monitor; restarting it under ptrace", abis[i].name, live);
+    kill(live, SIGKILL);
+  }
+}
+
+static void schedule_startup_self_heal(void) {
+  int tfd = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
+  if (tfd == -1) {
+    PLOGE("timerfd_create for startup self-heal");
+    return;
+  }
+
+  /* INFO: Give a zygote that init is forking right now time to exec, so it is
+             caught by the normal exec path instead of being killed here. */
+  struct itimerspec its = {
+    .it_interval = { .tv_sec = 0, .tv_nsec = 0 },
+    .it_value = { .tv_sec = 3, .tv_nsec = 0 }
+  };
+  if (timerfd_settime(tfd, 0, &its, NULL) == -1) {
+    PLOGE("timerfd_settime for startup self-heal");
+    close(tfd);
+    return;
+  }
+
+  if (!monitor_events_register_event(startup_self_heal_callback, tfd, EPOLLIN)) {
+    close(tfd);
+    return;
+  }
+
+  startup_self_heal_fd = tfd;
+}
+
 static void soft_reboot_nudge_callback(void) {
   uint64_t expirations = 0;
   if (soft_reboot_nudge_fd >= 0) {
@@ -2024,6 +2102,7 @@ void init_monitor() {
   }
 
   ensure_auto_detach_timer();
+  schedule_startup_self_heal();
 
   monitor_events_loop();
 
@@ -2034,6 +2113,10 @@ void init_monitor() {
   unwatch_zygote_pid(&status64);
   unwatch_zygote_pid(&status32);
   cancel_soft_reboot_nudge();
+  if (startup_self_heal_fd >= 0) {
+    close(startup_self_heal_fd);
+    startup_self_heal_fd = -1;
+  }
   if (zygote_poll_timer_fd >= 0) {
     close(zygote_poll_timer_fd);
     zygote_poll_timer_fd = -1;
