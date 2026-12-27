@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (703-550c7cf-release)
+
+- fix(#3): pass the clean-namespace fd over SCM_RIGHTS (backward compatible)
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-700-709cdec...v1.0.0-703-550c7cf
+
+
 ## v1.0.0 (700-709cdec-release)
 
 - fix(ptracer): F6 ignore syscall-stop markers in the stale-ptrace-message probe
