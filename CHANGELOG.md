@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (690-41ded11-release)
+
+- fix(injector): request CLOEXEC on received fds and reject truncated SCM_RIGHTS; downgrade seccomp-visible log
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-687-b5d45ef...v1.0.0-690-41ded11
+
+
 ## v1.0.0 (687-b5d45ef-release)
 
 - monitor: pass pending signals on when detaching a child, and name unknown children in the log
