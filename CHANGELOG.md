@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (624-83b8551-release)
+
+- fix(injector): skip NULL file paths in the ReopenFile hook
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-622-adeb8d2...v1.0.0-624-83b8551
+
+
 ## v1.0.0 (622-adeb8d2-release)
 
 - fix(zygiskd): keep serving after transient accept errors and stalled peers
