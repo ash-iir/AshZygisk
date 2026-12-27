@@ -856,6 +856,15 @@ void zygiskd_start(char *restrict argv[]) {
         ret = write_uint32_t(client_fd, (uint32_t)ns_fd);
         ASSURE_SIZE_WRITE("UpdateMountNamespace", "ns_fd", ret, sizeof(ns_fd), break);
 
+        /* FIX(#3): also hand the namespace fd itself over SCM_RIGHTS, right after
+           the pid+number pair. New loaders setns() on this directly and never
+           touch /proc/<daemon>/fd/<n>, closing the use-after-close / fd-reuse race
+           and removing that procfs access trace. Older loaders read only the two
+           uint32s above and ignore this, so the wire stays backward compatible.
+           Best-effort: ns_fd stays cached in the daemon regardless. */
+        if (write_fd(client_fd, ns_fd) == -1)
+          LOGW("Failed to send namespace fd over SCM_RIGHTS; loader will use the /proc path");
+
         break;
       }
       case RemoveModule: {

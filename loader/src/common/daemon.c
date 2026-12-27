@@ -6,6 +6,7 @@
 
 #include <fcntl.h>
 #include <linux/un.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -445,7 +446,9 @@ static int get_self_mnt_ns_fd(void) {
   return nsfd;
 }
 
-bool rezygiskd_update_mns(enum mount_namespace_state nms_state, char *buf, size_t buf_size) {
+bool rezygiskd_update_mns(enum mount_namespace_state nms_state, char *buf, size_t buf_size, int *out_fd) {
+  if (out_fd) *out_fd = -1;
+
   int fd = rezygiskd_connect(1);
   if (fd == -1) return false;
 
@@ -482,6 +485,19 @@ bool rezygiskd_update_mns(enum mount_namespace_state nms_state, char *buf, size_
     close(fd);
 
     return false;
+  }
+
+  /* FIX(#3): the daemon also sends the namespace fd itself over SCM_RIGHTS right
+     after the pid+number pair. Prefer that fd: it removes the /proc/<daemon>/fd/<n>
+     lookup (a trace in itself) and the use-after-close / fd-number-reuse race where
+     a concurrent refresh closes <n> before we open it. Fall back to the /proc path
+     when no fd arrives (older daemon). */
+  if (out_fd) {
+    struct pollfd pfd = { .fd = fd, .events = POLLIN, .revents = 0 };
+    if (poll(&pfd, 1, 100) > 0 && (pfd.revents & POLLIN)) {
+      int received = read_fd(fd);
+      if (received >= 0) *out_fd = received;
+    }
   }
 
   snprintf(buf, buf_size, "/proc/%u/fd/%u", target_pid, target_fd);

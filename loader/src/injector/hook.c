@@ -170,26 +170,38 @@ static bool plt_hook_list_add(const char *lib_path, const char *symbol, void *ne
 
 static bool update_mnt_ns(enum mount_namespace_state mns_state, bool dry_run) {
   char ns_path[PATH_MAX];
-  if (!rezygiskd_update_mns(mns_state, ns_path, sizeof(ns_path))) {
+  int received_ns = -1;
+  if (!rezygiskd_update_mns(mns_state, ns_path, sizeof(ns_path), &received_ns)) {
     PLOGE("Failed to update mount namespace");
 
     return false;
   }
 
-  if (dry_run) return true;
+  if (dry_run) {
+    /* FIX(#3): the priming call does not switch; don't leak a received fd. */
+    if (received_ns >= 0) close(received_ns);
 
-  int updated_ns = open(ns_path, O_RDONLY);
+    return true;
+  }
+
+  /* FIX(#3): prefer the fd passed over SCM_RIGHTS; open the /proc path only when
+     the daemon sent none (older daemon). */
+  int updated_ns = received_ns;
   if (updated_ns == -1) {
-    PLOGE("Failed to open mount namespace [%s]", ns_path);
+    updated_ns = open(ns_path, O_RDONLY);
+    if (updated_ns == -1) {
+      PLOGE("Failed to open mount namespace [%s]", ns_path);
 
-    return false;
+      return false;
+    }
   }
 
   char *mns_state_str = "unknown";
   if (mns_state == Clean) mns_state_str = "clean";
   if (mns_state == Mounted) mns_state_str = "mounted";
 
-  LOGD("set mount namespace to [%s] fd=[%d]: %s", ns_path, updated_ns, mns_state_str);
+  LOGD("set mount namespace to [%s] fd=[%d] (%s): %s", ns_path, updated_ns,
+       received_ns >= 0 ? "scm" : "proc", mns_state_str);
 
   if (setns(updated_ns, CLONE_NEWNS) == -1) {
     PLOGE("Failed to set mount namespace [%s]", ns_path);
