@@ -13,6 +13,7 @@
 #include <sys/mount.h>
 #include <sys/signalfd.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/system_properties.h>
 #include <sys/timerfd.h>
@@ -526,6 +527,52 @@ static pid_t find_init_child_by_cmdline(const char *target_name) {
 
   closedir(dir);
   return found;
+}
+
+static bool zygote_next_has_root_mounts(pid_t pid) {
+  char path[64];
+  snprintf(path, sizeof(path), "/proc/%d/mountinfo", pid);
+
+  FILE *fp = fopen(path, "re");
+  if (!fp) return true;
+
+  bool found = false;
+  char line[1024];
+  while (fgets(line, sizeof(line), fp) != NULL) {
+    if (strstr(line, " /adb/") != NULL || strstr(line, " /data/adb/modules") != NULL ||
+        strstr(line, " - overlay KSU ") != NULL || strstr(line, " KSU ") != NULL ||
+        strstr(line, " magisk ") != NULL || strstr(line, " APatch ") != NULL) {
+      found = true;
+
+      break;
+    }
+  }
+
+  fclose(fp);
+
+  return found;
+}
+
+/* INFO: The monitor only learns about zygote_next when init execs it. After a
+           monitor restart (hot reload) an already running zygote_next would be
+           reported as missing, so adopt it and derive its cleaned state from its
+           mount namespace. */
+static void adopt_running_zygote_next(void) {
+  if (zygote_next_pid > 0) return;
+
+  pid_t pid = find_init_child_by_cmdline(ZYGOTE_NEXT_PATH);
+  if (pid <= 0) return;
+
+  char path[64];
+  struct stat init_ns, zn_ns;
+  snprintf(path, sizeof(path), "/proc/%d/ns/mnt", pid);
+  if (stat("/proc/1/ns/mnt", &init_ns) != 0 || stat(path, &zn_ns) != 0) return;
+
+  zygote_next_pid = pid;
+  zygote_next_cleaned = (init_ns.st_ino != zn_ns.st_ino || init_ns.st_dev != zn_ns.st_dev) &&
+                        !zygote_next_has_root_mounts(pid);
+
+  LOGI("zygote_next: adopted running pid %d (cleaned: %s)", pid, zygote_next_cleaned ? "yes" : "no");
 }
 
 static void soft_reboot_nudge_callback(void) {
@@ -1827,6 +1874,8 @@ void init_monitor() {
   if (!prepare_environment()) exit(1);
 
   if (!claim_init_tracer()) exit(1);
+
+  adopt_running_zygote_next();
 
   /* FIX: these return values were ignored. If epoll setup or either
            registration failed, the monitor kept init PTRACE_SEIZEd while never
