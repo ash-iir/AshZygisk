@@ -19,21 +19,46 @@ async function _getReZygiskState() {
   }
 }
 
-async function _getModuleNames(modules) {
-  const fullCommand = modules.map((mod) => {
-    const propPath = `/data/adb/modules/${mod.id}/module.prop`
+const MODULE_ID_REGEX = /^[a-zA-Z][a-zA-Z0-9._-]+$/
 
-    return `printf % ; if test -f "${propPath}"; then /system/bin/grep '^name=' "${propPath}" | /system/bin/cut -d '=' -f 2- 2>/dev/null || true; else true; fi ; printf "\\n"`
+function _escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+/* INFO: Returns a map of module id -> name. Only ids that are valid module ids reach the shell. */
+async function _getModuleNames(modules) {
+  const ids = modules.map((mod) => mod.id).filter((id) => MODULE_ID_REGEX.test(id))
+  if (ids.length === 0) return {}
+
+  const fullCommand = ids.map((id) => {
+    const propPath = `/data/adb/modules/${id}/module.prop`
+
+    return `printf '%s\\t%s\\n' '${id}' "$(/system/bin/grep -m 1 '^name=' '${propPath}' 2>/dev/null | /system/bin/cut -d '=' -f 2-)"`
   }).join(' ; ')
 
   const result = await exec(fullCommand)
   if (result.errno !== 0) {
-    setError('getModuleNames', 'Failed to execute command to retrieve module list names')
+    toast('Failed to retrieve module names')
 
-    return null
+    return {}
   }
 
-  return result.stdout.split('\n\n')
+  const names = {}
+  result.stdout.split('\n').forEach((line) => {
+    const tab = line.indexOf('\t')
+    if (tab === -1) return
+
+    const id = line.slice(0, tab)
+    const name = line.slice(tab + 1).trim()
+    if (name) names[id] = name
+  })
+
+  return names
 }
 
 async function _updateDynamicElement() {
@@ -70,15 +95,15 @@ async function _updateDynamicElement() {
     document.getElementById('modules_list_not_avaliable').style.display = 'none'
 
     const module_names = await _getModuleNames(all_modules)
-    module_names.forEach((module_name, i) => all_modules[i].name = module_name)
+    all_modules.forEach((module) => module.name = module_names[module.id] || module.id)
 
     all_modules.forEach((module) => {
       modules_list.innerHTML +=
         `<div class="dim card" style="padding: 25px 15px; cursor: pointer;">
-          <div class="dimc" style="font-size: 1.1em;">${module.name}</div>
+          <div class="dimc" style="font-size: 1.1em;">${_escapeHtml(module.name)}</div>
           <div class="dimc desc" style="font-size: 0.9em; margin-top: 3px; white-space: nowrap; align-items: center; display: flex;">
             <div class="dimc arch_desc">${strings.arch}</div>
-            <div class="dimc" style="margin-left: 5px;">${module.bitsUsed.join(' / ')}</div>
+            <div class="dimc" style="margin-left: 5px;">${_escapeHtml(module.bitsUsed.join(' / '))}</div>
           </div>
         </div>`
     })
