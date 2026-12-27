@@ -32,6 +32,9 @@ bool inject_on_main(int pid, const char *lib_path, uintptr_t libc_init_target, u
   if (ptrace(PTRACE_CONT, pid, 0, 0) == -1) {
     PLOGE("Failed to continue to GOT break");
 
+    /* FIX(ptracer-audit F1): never leave the GOT slot poisoned on a failure path. */
+    ptrace_poke_uintptr(pid, libc_init_got_slot, libc_init_target);
+
     return false;
   }
 
@@ -43,6 +46,8 @@ bool inject_on_main(int pid, const char *lib_path, uintptr_t libc_init_target, u
     parse_status(status, status_str, sizeof(status_str));
 
     LOGE("expected SIGSEGV on __libc_init GOT call, got: %s", status_str);
+
+    if (WIFSTOPPED(status)) ptrace_poke_uintptr(pid, libc_init_got_slot, libc_init_target);
 
     return false;
   }
@@ -71,6 +76,8 @@ bool inject_on_main(int pid, const char *lib_path, uintptr_t libc_init_target, u
   if (!get_regs(pid, &regs)) {
     LOGE("Failed to get regs after GOT break");
 
+    ptrace_poke_uintptr(pid, libc_init_got_slot, libc_init_target);
+
     return false;
   }
 
@@ -91,6 +98,9 @@ bool inject_on_main(int pid, const char *lib_path, uintptr_t libc_init_target, u
   if (!map) {
     LOGE("Failed to parse remote maps after GOT break");
 
+    backup.REG_IP = (long)libc_init_target;
+    set_regs(pid, &backup);
+
     return false;
   }
 
@@ -99,6 +109,9 @@ bool inject_on_main(int pid, const char *lib_path, uintptr_t libc_init_target, u
     LOGE("Failed to parse local maps");
 
     free_maps(map);
+
+    backup.REG_IP = (long)libc_init_target;
+    set_regs(pid, &backup);
 
     return false;
   }
@@ -127,6 +140,10 @@ bool inject_on_main(int pid, const char *lib_path, uintptr_t libc_init_target, u
 
     free_maps(local_map);
     free_maps(map);
+
+    /* FIX(ptracer-audit F1): restore the saved registers like the later failure paths do. */
+    backup.REG_IP = (long)libc_init_target;
+    set_regs(pid, &backup);
 
     return false;
   }
