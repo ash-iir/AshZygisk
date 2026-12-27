@@ -195,7 +195,7 @@ static void ksu_install_restore_handlers(void) {
 
   struct sigaction sa = { 0 };
   sa.sa_handler = ksu_fatal_signal_handler;
-  sa.sa_flags = SA_RESETHAND;
+  sa.sa_flags = (int)SA_RESETHAND;
   sigemptyset(&sa.sa_mask);
 
   const int sigs[] = { SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGFPE, SIGTERM, SIGHUP, SIGINT, SIGQUIT };
