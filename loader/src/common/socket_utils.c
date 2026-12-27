@@ -133,9 +133,12 @@ int read_fd(int fd) {
     .msg_controllen = sizeof(cmsgbuf)
   };
 
-  ssize_t ret = TEMP_FAILURE_RETRY(recvmsg(fd, &msg, MSG_WAITALL));
-  if (ret == -1) {
-    PLOGE("recvmsg");
+  /* FIX(F8): request close-on-exec on the received fd so it does not leak across
+     an exec in a module or system_server. */
+  ssize_t ret = TEMP_FAILURE_RETRY(recvmsg(fd, &msg, MSG_WAITALL | MSG_CMSG_CLOEXEC));
+  if (ret <= 0) {
+    if (ret == 0) LOGE("Failed to receive fd in read_fd: peer closed the connection\n");
+    else PLOGE("recvmsg");
 
     return -1;
   }
@@ -149,6 +152,16 @@ int read_fd(int fd) {
     memcpy(&sendfd, CMSG_DATA(cmsg), sizeof(int));
 
     break;
+  }
+
+  /* FIX(F8): if the control message was truncated the peer sent more fds than we
+     have room for; the extra ones would be silently leaked. Reject the message. */
+  if (msg.msg_flags & MSG_CTRUNC) {
+    LOGE("Failed to receive fd in read_fd: control message truncated (MSG_CTRUNC)\n");
+
+    if (sendfd != -1) close(sendfd);
+
+    return -1;
   }
 
   if (sendfd == -1) {

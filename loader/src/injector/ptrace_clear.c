@@ -1,5 +1,7 @@
 #include <stdio.h>
 #include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 #include <fcntl.h>
@@ -40,7 +42,9 @@ static bool seccomp_filters_visible(void) {
 void perform_ptrace_message_clear(void) {
   /* INFO: Since kernel 5.10, Seccomp filters are visible, making hiding via seccomp event unusable */
   if (seccomp_filters_visible()) {
-    LOGW("Seccomp filters are visible, cannot clear stale ptrace_message");
+    /* FIX(F10): not an error. The tracer's later PTRACE_SYSCALL stop resets the
+       stale message on these kernels, so no filter is installed here. */
+    LOGD("Seccomp filters are visible, relying on the tracer PTRACE_SYSCALL reset");
 
     return;
   }
