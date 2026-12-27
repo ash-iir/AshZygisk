@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (615-f5d09a9-release)
+
+- ci: sync update.json and changelog after every release
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-612-058e51f...v1.0.0-615-f5d09a9
+
+
 ## v1.0.0 (603-1934397-release)
 
 **Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-602-13ea98f...v1.0.0-603-1934397
