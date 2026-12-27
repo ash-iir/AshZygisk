@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (668-b3e94b6-release)
+
+- monitor: close inherited fds in the zygote_next helper and bound its wait
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-667-7e6a313...v1.0.0-668-b3e94b6
+
+
 ## v1.0.0 (667-7e6a313-release)
 
 - monitor: track a pending init interrupt so a stop cannot race the auto-detach
