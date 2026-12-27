@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (692-bd4cb01-release)
+
+- fix(injector): F5 robust ART-page backup reservation
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-690-41ded11...v1.0.0-692-bd4cb01
+
+
 ## v1.0.0 (690-41ded11-release)
 
 - fix(injector): request CLOEXEC on received fds and reject truncated SCM_RIGHTS; downgrade seccomp-visible log
