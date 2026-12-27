@@ -821,6 +821,9 @@ static void handle_zygote_exit(struct rezygiskd_status *status, const char *abi_
   } else if (tracing_state == STOPPING && stop_reason == STOP_REASON_AUTO_DETACH) {
     LOGI("Watched Zygote%s (pid %d) exited during auto-detach, resuming tracing", abi_str, dead_pid);
 
+    /* INFO: Forget the unanswered interrupt so the next auto-detach can send a
+               fresh one; a late trap stop in TRACING just resumes init. */
+    init_interrupt_pending = false;
     status->zygote_injected = false;
     maybe_reset_zygote_next_state();
     stop_reason = STOP_REASON_NONE;
@@ -1005,8 +1008,9 @@ void rezygiskd_listener_callback() {
         if (tracing_state == STOPPING) {
           LOGI("Continue tracing init");
 
-          /* INFO: The interrupt already sent stays pending; init's event stop
-                     then only clears it because the state is TRACING again. */
+          /* INFO: Forget the unanswered interrupt; a late trap stop in TRACING
+                     just resumes init, and a new stop sends a fresh one. */
+          init_interrupt_pending = false;
           stop_reason = STOP_REASON_NONE;
           tracing_state = TRACING;
         } else if (tracing_state == STOPPED) {
@@ -1515,10 +1519,25 @@ void sigchld_listener_callback() {
           ptrace(PTRACE_GETEVENTMSG, pid, 0, &child_pid);
 
           LOGV("Forked %ld", child_pid);
-        } else if (STOPPED_WITH(SIGTRAP, PTRACE_EVENT_STOP) && tracing_state == STOPPING) {
+        }
+
+        /* FIX: while stopping, detach at the first ptrace-stop of init, whatever
+                 it is. Seen on device during a zygote restart: init forks so
+                 often that its fork event-stops swallow the PTRACE_INTERRUPT trap,
+                 the PTRACE_EVENT_STOP never arrives, and init stays traced
+                 (TracerPid visible) indefinitely. PTRACE_DETACH works from any
+                 ptrace-stop; children already auto-attached stay traced and are
+                 handled below as before. A pending real signal is passed on. */
+        if (tracing_state == STOPPING && WIFSTOPPED(sigchld_status)) {
+          int pass_sig = 0;
+          if (WPTEVENT(sigchld_status) == 0) {
+            int sig = WSTOPSIG(sigchld_status);
+            if (sig != SIGSTOP && sig != SIGTSTP && sig != SIGTTIN && sig != SIGTTOU) pass_sig = sig;
+          }
+
           init_interrupt_pending = false;
 
-          if (ptrace(PTRACE_DETACH, 1, 0, 0) == -1) PLOGE("failed to detach init");
+          if (ptrace(PTRACE_DETACH, 1, 0, pass_sig) == -1) PLOGE("failed to detach init");
 
           tracing_state = STOPPED;
 
@@ -1527,7 +1546,9 @@ void sigchld_listener_callback() {
           update_status(NULL);
 
           continue;
-        } else if (STOPPED_WITH(SIGTRAP, PTRACE_EVENT_STOP)) {
+        }
+
+        if (STOPPED_WITH(SIGTRAP, PTRACE_EVENT_STOP)) {
           /* INFO: The stop was cancelled (START) before init stopped; this event
                      stop answers that interrupt, so it is no longer pending. */
           init_interrupt_pending = false;
