@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.0 (634-b7e7a24-release)
+
+- fix(webui): only remove known root artifacts in the detection cleaner
+- fix(webui): log errors without passing their text through the shell
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-631-a4d2336...v1.0.0-634-b7e7a24
+
+
 ## v1.0.0 (631-a4d2336-release)
 
 - fix(scripts): remove settings flags on uninstall
