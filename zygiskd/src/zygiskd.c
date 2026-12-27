@@ -551,6 +551,10 @@ void zygiskd_start(char *restrict argv[]) {
 
         reload_modules(&context);
 
+        /* FIX(zygiskd-audit #10): the first app of the new zygote is the reference
+                 for the clean mount namespace again, like after a fresh boot. */
+        first_process = true;
+
         break;
       }
       case GetProcessFlags: {
