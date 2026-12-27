@@ -837,9 +837,10 @@ void zygiskd_start(char *restrict argv[]) {
         ret = write_uint32_t(client_fd, our_pid);
         ASSURE_SIZE_WRITE("UpdateMountNamespace", "our_pid", ret, sizeof(our_pid), close(app_ns_fd); break);
 
-        if ((enum MountNamespaceState)mns_state == Clean)
-          save_mns_fd(pid, Mounted, impl, app_ns_fd);
-
+        /* FIX(#9): the loader only ever requests Clean, so the extra
+           save_mns_fd(..., Mounted, ...) here forked a child to cache a Mounted
+           namespace fd that nothing consumes. Dropped: no caller, one fewer fork
+           on the first requester. */
         int ns_fd = save_mns_fd(pid, (enum MountNamespaceState)mns_state, impl, app_ns_fd);
         close(app_ns_fd);
 
