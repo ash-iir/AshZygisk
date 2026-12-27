@@ -33,7 +33,8 @@ export async function loadOnce() {
     return;
   }
 
-  const langList = langListCmd.stdout.split('\n')
+  /* INFO: ls output ends with a newline; drop the empty entry and anything that is not a language file. */
+  const langList = langListCmd.stdout.split('\n').map((name) => name.trim()).filter((name) => name.endsWith('.json'))
   if (langList.length === 0) {
     toast('No languages found!')
 
@@ -48,6 +49,7 @@ export async function loadOnceView() {
   for (let i = 0; i < availableLanguages.length; i++) {
     const langCode = availableLanguages[i]
     const langData = await _getLanguageData(langCode)
+    if (!langData || !langData.langName) continue
 
     lang_list_buf.push(`
       <div lang-data="${langCode}" class="dim card card_animation" style="padding: 20px 15px; cursor: pointer;">
@@ -63,7 +65,13 @@ export async function onceViewAfterUpdate() {
 
 }
 
+let langListenerActive = false
+
 export async function load() {
+  /* INFO: load() runs every time the page opens; add the listener only once. */
+  if (langListenerActive) return
+  langListenerActive = true
+
   // _setNewThemeIcon()
 
   // const sp_lang_close = document.getElementById('sp_lang_close')
@@ -79,6 +87,7 @@ export async function load() {
     if (!getLangLocate || typeof getLangLocate !== 'string') return
 
     document.removeEventListener('click', langButtonListener)
+    langListenerActive = false
 
     /* INFO: Strip .json from the end of the filename */
     setLanguage(getLangLocate.replace('.json', ''))
