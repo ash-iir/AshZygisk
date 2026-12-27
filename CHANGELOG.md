@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (655-1429618-release)
+
+- webui: fix the empty language card and duplicate click handlers
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-653-22d8b74...v1.0.0-655-1429618
+
+
 ## v1.0.0 (653-22d8b74-release)
 
 - injector: drop removed jni_hook_list_add call from the generator
