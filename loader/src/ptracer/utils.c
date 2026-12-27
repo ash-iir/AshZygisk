@@ -128,10 +128,13 @@ void *find_module_return_addr(struct maps_info *map, const char *suffix) {
     const struct map_entry  *m = &map->maps[i];
     const char *file_name;
 
-    if (!m->path || (m->perms & PROT_EXEC)) continue;
+    /* FIX(ptracer-audit F7): require a non-executable, non-writable mapping and an
+             exact basename match, so the return address is deterministic (a prefix
+             match would also accept e.g. "libc.so.1"). */
+    if (!m->path || (m->perms & PROT_EXEC) || (m->perms & PROT_WRITE)) continue;
 
     file_name = position_after(m->path, '/');
-    if (strlen(file_name) < strlen(suffix) || strncmp(file_name, suffix, strlen(suffix)) != 0) continue;
+    if (strcmp(file_name, suffix) != 0) continue;
 
     return (void *)m->start;
   }
@@ -308,7 +311,10 @@ uintptr_t remote_call(int pid, struct user_regs_struct *regs, uintptr_t func_add
     return 0;
   }
 
-  if (WSTOPSIG(status) == SIGSEGV) {
+  /* FIX(ptracer-audit F8): wait_for_trace() can return a non-stopped (exit) status,
+           whose WSTOPSIG() is really the exit code; reading it as a signal could
+           mistake exit code 11 for SIGSEGV and report a dead call as success. */
+  if (WIFSTOPPED(status) && WSTOPSIG(status) == SIGSEGV) {
     if ((uintptr_t)regs->REG_IP != return_addr) {
       LOGE("wrong return addr %p", (void *) regs->REG_IP);
 
@@ -699,6 +705,11 @@ bool wait_linker_ready(int pid, uintptr_t *out_libc_init_resolved, uintptr_t *ou
     return false;
   }
 
+  /* FIX(ptracer-audit F2): stop at the first app_process mapping and require a
+           match, so out_libc_init_got_slot is never read uninitialised and a
+           find_jump_slot_got_offset() failure on a later mapping does not discard
+           an earlier success. */
+  bool found_got_slot = false;
   for (size_t i = 0; i < remote_map->length; i++) {
     const struct map_entry *m = &remote_map->maps[i];
     if (!m->path || m->offset != 0 || !strstr(m->path, "app_process")) continue;
@@ -707,15 +718,22 @@ bool wait_linker_ready(int pid, uintptr_t *out_libc_init_resolved, uintptr_t *ou
     if (!find_jump_slot_got_offset(m->path, "__libc_init", &bias, &got_off)) {
       LOGD("Failed to find __libc_init in JMPREL of '%s'", m->path);
 
-      free_maps(remote_map);
-
-      return false;
+      continue;
     }
 
     *out_libc_init_got_slot = ((uintptr_t)m->start - bias) + got_off;
+    found_got_slot = true;
+
+    break;
   }
 
   free_maps(remote_map);
+
+  if (!found_got_slot) {
+    LOGE("Failed to locate __libc_init GOT slot in any app_process mapping for pid %d", pid);
+
+    return false;
+  }
 
   uintptr_t initial_value = 0;
   if (read_proc(pid, *out_libc_init_got_slot, &initial_value, sizeof(initial_value)) != sizeof(initial_value)) {
