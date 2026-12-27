@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (681-65d150b-release)
+
+- injector: still retry a failed module load after the unloader hook ran
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-680-f18837d...v1.0.0-681-65d150b
+
+
 ## v1.0.0 (680-f18837d-release)
 
 - injector: keep libzygisk mapped when the early property_get unhook failed
