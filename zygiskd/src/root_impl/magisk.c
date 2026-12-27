@@ -71,7 +71,32 @@ bool magisk_uid_granted_root(uid_t uid) {
   return result[0] != '\0';
 }
 
+/* INFO: Process names are app-controlled and end up inside an SQL statement.
+           Only accept the characters Android uses for package and process names. */
+static bool is_safe_process_name(const char *const process) {
+  size_t len = strnlen(process, PROCESS_NAME_MAX_LEN);
+  if (len == 0 || len >= PROCESS_NAME_MAX_LEN) return false;
+
+  for (size_t i = 0; i < len; i++) {
+    char c = process[i];
+
+    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) continue;
+    if (c == '.' || c == '_' || c == ':' || c == '-') continue;
+
+    return false;
+  }
+
+  return true;
+}
+
 bool magisk_uid_should_umount(const char *const process) {
+  /* INFO: Fail closed: never build a query from an unexpected name, keep the app clean. */
+  if (!is_safe_process_name(process)) {
+    LOGW("Rejected unexpected process name for denylist lookup");
+
+    return true;
+  }
+
   /* INFO: PROCESS_NAME_MAX_LEN already has a +1 for NULL */
   char sqlite_cmd[59 + PROCESS_NAME_MAX_LEN];
   /* INFO: Find if process string starts with any data in "process" column */
