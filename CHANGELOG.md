@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.0 (626-264d8b7-release)
+
+- fix(ptracer): do not abort injection when the ptrace message cannot be read
+- fix(injector): clear pending exception when RegisterNatives fails
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-624-83b8551...v1.0.0-626-264d8b7
+
+
 ## v1.0.0 (624-83b8551-release)
 
 - fix(injector): skip NULL file paths in the ReopenFile hook
