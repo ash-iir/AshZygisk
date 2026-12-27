@@ -3,13 +3,22 @@ name: Trusted CI
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - "update.json"
+      - "CHANGELOG.md"
 
 permissions:
   contents: write
 
+concurrency:
+  group: trusted-ci-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -50,6 +59,7 @@ jobs:
 
       # INFO: Publish every successful main build straight to Releases on main.
       - name: Publish release on main
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -70,7 +80,22 @@ jobs:
 
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             echo "Release $TAG already exists; skipping."
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+
+          # INFO: Release notes are the user-facing commit subjects since the previous release.
+          PREV=$(gh release list --repo "$REPO" --limit 1 --exclude-drafts --json tagName --jq '.[0].tagName // empty' || true)
+          RANGE="$GITHUB_SHA"
+          if [ -n "$PREV" ] && git rev-parse -q --verify "refs/tags/$PREV^{commit}" >/dev/null; then
+            RANGE="$PREV..$GITHUB_SHA"
+          fi
+
+          git log --no-merges --format='- %s' "$RANGE" -n 50 \
+            | grep -v -e '\[skip ci\]' -e '^- chore(updater)' > /tmp/notes.md || true
+          [ -s /tmp/notes.md ] || echo "- Maintenance build." > /tmp/notes.md
+          if [ -n "$PREV" ]; then
+            printf '\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n' "$REPO" "$PREV" "$TAG" >> /tmp/notes.md
           fi
 
           ASSETS=("$REL_ZIP")
@@ -79,9 +104,21 @@ jobs:
 
           gh release create "$TAG" \
             --repo "$REPO" \
-            --target main \
+            --target "$GITHUB_SHA" \
             --title "ReZygisk $TAG" \
-            --generate-notes \
+            --notes-file /tmp/notes.md \
+            --latest \
             "${ASSETS[@]}"
 
-          echo "Published release $TAG from main."
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Published release $TAG from $GITHUB_SHA."
+
+  # INFO: Releases made with GITHUB_TOKEN do not fire `release` events, so sync the updater here.
+  update-json:
+    needs: build
+    if: needs.build.outputs.tag != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/update-json.yml
+    with:
+      tag: ${{ needs.build.outputs.tag }}

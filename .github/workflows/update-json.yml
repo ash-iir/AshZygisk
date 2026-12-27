@@ -1,6 +1,12 @@
 name: Update updater metadata
 
 on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag to sync
+        required: true
+        type: string
   release:
     types: [published]
   workflow_dispatch:
@@ -10,19 +16,18 @@ on:
         required: false
         type: string
   schedule:
-    # INFO: Fallback in case the release event is dropped or races asset upload.
-    - cron: "17 4 * * *"
+    # INFO: Weekly fallback in case a sync was missed.
+    - cron: "17 4 * * 1"
 
 permissions:
   contents: write
 
-concurrency:
-  group: update-updater-metadata
-  cancel-in-progress: false
-
 jobs:
   update:
     runs-on: ubuntu-latest
+    concurrency:
+      group: update-updater-metadata
+      cancel-in-progress: false
     steps:
       - name: Checkout main
         uses: actions/checkout@v6
@@ -106,6 +111,13 @@ jobs:
             exit 1
           fi
 
+          # INFO: Never move the updater back to an older build.
+          CUR=$(python3 -c 'import json;print(json.load(open("update.json")).get("versionCode",0))' 2>/dev/null || echo 0)
+          if [ "$CUR" -gt "$CODE" ]; then
+            echo "update.json already at $CUR (newer than $CODE); nothing to do"
+            exit 0
+          fi
+
           python3 - "$VERSION" "$CODE" "$URL" <<'PY'
           import json
           import sys
@@ -123,15 +135,22 @@ jobs:
           print(f"update.json -> {version} ({code})")
           PY
 
-          gh release view "$TAG" --repo "$REPO" --json body --jq '.body' > /tmp/release-body.md
-          {
-            echo "# Changelog"
-            echo
-            echo "## ${VERSION}"
-            echo
-            cat /tmp/release-body.md
-            echo
-          } > CHANGELOG.md
+          # INFO: Keep older entries; add the new release on top once.
+          if ! grep -qxF "## ${VERSION}" CHANGELOG.md 2>/dev/null; then
+            gh release view "$TAG" --repo "$REPO" --json body --jq '.body' > /tmp/release-body.md
+            {
+              echo "# Changelog"
+              echo
+              echo "## ${VERSION}"
+              echo
+              cat /tmp/release-body.md
+              echo
+              if [ -f CHANGELOG.md ]; then
+                sed '1{/^# Changelog$/d}' CHANGELOG.md | sed '1{/^$/d}'
+              fi
+            } > /tmp/CHANGELOG.md
+            mv /tmp/CHANGELOG.md CHANGELOG.md
+          fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -140,7 +159,7 @@ jobs:
             echo "Nothing to commit"
             exit 0
           fi
-          git commit -m "chore(updater): sync metadata for ${TAG}"
+          git commit -m "chore(updater): sync metadata for ${TAG} [skip ci]"
 
           for attempt in 1 2 3; do
             git pull --rebase origin main
