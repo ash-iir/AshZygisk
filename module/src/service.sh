@@ -7,6 +7,8 @@ DEBUG=@DEBUG@
 MODDIR=${0%/*}
 
 if [ "$ZYGISK_ENABLED" ] && [ "$(which magisk)" ]; then
+  # INFO: Start from the clean copy so the warning is added only once.
+  if [ -f "$MODDIR/module.prop.bak" ]; then cp -f "$MODDIR/module.prop.bak" "$MODDIR/module.prop"; fi
   sed -i "s|^description=|description=[❌ Disable Magisk's built-in Zygisk] |" "$MODDIR/module.prop"
 
   exit 0
