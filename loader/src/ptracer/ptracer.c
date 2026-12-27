@@ -59,9 +59,10 @@ bool inject_on_main(int pid, const char *lib_path, uintptr_t libc_init_target, u
               depend on checking versions, since old kernels may have the backported fix. */
   unsigned long ptrace_msg = 0;
   if (ptrace(PTRACE_GETEVENTMSG, pid, 0, &ptrace_msg) == -1) {
-    PLOGE("Failed to get ptrace message");
+    /* INFO: The message only decides whether the stale-message clear runs; never abort injection for it. */
+    PLOGE("Failed to get ptrace message, assuming none");
 
-    return false;
+    ptrace_msg = 0;
   }
 
   LOGD("ptrace message: %lu", ptrace_msg);
