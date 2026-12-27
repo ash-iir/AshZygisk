@@ -1546,6 +1546,27 @@ static void maybe_auto_detach_init(void) {
     }                                                                                  \
   }
 
+/* INFO: Writes a JSON string literal; module names and daemon text are not trusted to be clean. */
+static void json_write_string(FILE *json, const char *str) {
+  fputc('"', json);
+
+  for (const unsigned char *c = (const unsigned char *)str; c && *c; c++) {
+    switch (*c) {
+      case '"': fputs("\\\"", json); break;
+      case '\\': fputs("\\\\", json); break;
+      case '\n': fputs("\\n", json); break;
+      case '\r': fputs("\\r", json); break;
+      case '\t': fputs("\\t", json); break;
+      default: {
+        if (*c < 0x20) fprintf(json, "\\u%04x", *c);
+        else fputc(*c, json);
+      }
+    }
+  }
+
+  fputc('"', json);
+}
+
 static bool update_status(const char *message) {
   FILE *prop = fopen("/data/adb/modules/rezygisk/module.prop", "w");
   if (prop == NULL) {
@@ -1592,20 +1613,28 @@ static bool update_status(const char *message) {
   fclose(prop);
 
   if (environment_information64.root_impl || environment_information32.root_impl) {
-    FILE *json = fopen("/data/adb/rezygisk/state.json", "w");
+    /* INFO: Write to a temporary file and rename it, so readers never see a partial document. */
+    FILE *json = fopen("/data/adb/rezygisk/state.json.tmp", "we");
     if (json == NULL) {
-      PLOGE("failed to open state.json");
+      PLOGE("failed to open state.json.tmp");
 
       return false;
     }
 
     fprintf(json, "{\n");
-    fprintf(json, "  \"root\": \"%s\",\n", environment_information64.root_impl ? environment_information64.root_impl : environment_information32.root_impl);
+    fprintf(json, "  \"root\": ");
+    json_write_string(json, environment_information64.root_impl ? environment_information64.root_impl : environment_information32.root_impl);
+    fprintf(json, ",\n");
 
     fprintf(json, "  \"monitor\": {\n");
     fprintf(json, "    \"state\": \"%d\"", tracing_state);
-    if (monitor_stop_reason) fprintf(json, ",\n    \"reason\": \"%s\"\n", monitor_stop_reason);
-    else fprintf(json, "\n");
+    if (monitor_stop_reason) {
+      fprintf(json, ",\n    \"reason\": ");
+      json_write_string(json, monitor_stop_reason);
+      fprintf(json, "\n");
+    } else {
+      fprintf(json, "\n");
+    }
     fprintf(json, "  },\n");
 
     if (status64.supported || status32.supported) {
@@ -1613,12 +1642,16 @@ static bool update_status(const char *message) {
       if (status64.supported) {
         fprintf(json, "    \"64\": {\n");
         fprintf(json, "      \"state\": %d,\n", status64.daemon_running);
-        if (status64.daemon_error_info) fprintf(json, "      \"reason\": \"%s\",\n", status64.daemon_error_info);
+        if (status64.daemon_error_info) {
+          fprintf(json, "      \"reason\": ");
+          json_write_string(json, status64.daemon_error_info);
+          fprintf(json, ",\n");
+        }
         fprintf(json, "      \"modules\": [");
 
         if (environment_information64.modules) for (uint32_t i = 0; i < environment_information64.modules_len; i++) {
           if (i > 0) fprintf(json, ", ");
-          fprintf(json, "\"%s\"", environment_information64.modules[i]);
+          json_write_string(json, environment_information64.modules[i]);
         }
 
         fprintf(json, "]\n");
@@ -1630,12 +1663,16 @@ static bool update_status(const char *message) {
       if (status32.supported) {
         fprintf(json, "    \"32\": {\n");
         fprintf(json, "      \"state\": %d,\n", status32.daemon_running);
-        if (status32.daemon_error_info) fprintf(json, "      \"reason\": \"%s\",\n", status32.daemon_error_info);
+        if (status32.daemon_error_info) {
+          fprintf(json, "      \"reason\": ");
+          json_write_string(json, status32.daemon_error_info);
+          fprintf(json, ",\n");
+        }
         fprintf(json, "      \"modules\": [");
 
         if (environment_information32.modules) for (uint32_t i = 0; i < environment_information32.modules_len; i++) {
           if (i > 0) fprintf(json, ", ");
-          fprintf(json, "\"%s\"", environment_information32.modules[i]);
+          json_write_string(json, environment_information32.modules[i]);
         }
 
         fprintf(json, "]\n");
@@ -1647,10 +1684,10 @@ static bool update_status(const char *message) {
       fprintf(json, "  \"zygote\": {\n");
       if (status64.supported) {
         fprintf(json, "    \"64\": %d", status64.zygote_injected);
-        if (status32.supported && status32.zygote_injected) fprintf(json, ",\n");
+        if (status32.supported) fprintf(json, ",\n");
         else fprintf(json, "\n");
       }
-      if (status32.supported && status32.zygote_injected) {
+      if (status32.supported) {
         fprintf(json, "    \"32\": %d\n", status32.zygote_injected);
       }
       fprintf(json, "  },\n");
@@ -1663,7 +1700,15 @@ static bool update_status(const char *message) {
 
     fprintf(json, "}\n");
 
-    fclose(json);
+    if (fclose(json) != 0) {
+      PLOGE("failed to write state.json.tmp");
+
+      unlink("/data/adb/rezygisk/state.json.tmp");
+    } else if (rename("/data/adb/rezygisk/state.json.tmp", "/data/adb/rezygisk/state.json") == -1) {
+      PLOGE("failed to replace state.json");
+
+      unlink("/data/adb/rezygisk/state.json.tmp");
+    }
   } else {
     if (remove("/data/adb/rezygisk/state.json") == -1) {
       PLOGE("failed to remove state.json");
