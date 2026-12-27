@@ -42,10 +42,12 @@ start_monitor() {
     return 1
   fi
 
+  # INFO: The monitor logs to logcat. Do not tie its stdout/stderr to the hot
+  #         install log, which would then grow for the rest of the boot.
   if command -v setsid >/dev/null 2>&1; then
-    setsid "$bin" monitor >>"$LOG_FILE" 2>&1 </dev/null &
+    setsid "$bin" monitor >/dev/null 2>&1 </dev/null &
   else
-    "$bin" monitor >>"$LOG_FILE" 2>&1 </dev/null &
+    "$bin" monitor >/dev/null 2>&1 </dev/null &
   fi
 }
 
