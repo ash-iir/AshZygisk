@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (618-74bda70-release)
+
+- fix(zygiskd): validate process names before Magisk denylist query
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-615-f5d09a9...v1.0.0-618-74bda70
+
+
 ## v1.0.0 (615-f5d09a9-release)
 
 - ci: sync update.json and changelog after every release
