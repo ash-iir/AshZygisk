@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (684-6877fd0-release)
+
+- injector: report entry status to the tracer and log a failed init
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-681-65d150b...v1.0.0-684-6877fd0
+
+
 ## v1.0.0 (681-65d150b-release)
 
 - injector: still retry a failed module load after the unloader hook ran
