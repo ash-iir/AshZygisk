@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (694-f2b2eec-release)
+
+- fix(zygiskd): #8 keep storage/vold mounts shared when privatizing peer-group tail
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-692-bd4cb01...v1.0.0-694-f2b2eec
+
+
 ## v1.0.0 (692-bd4cb01-release)
 
 - fix(injector): F5 robust ART-page backup reservation
