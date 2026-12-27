@@ -1714,7 +1714,20 @@ void sigchld_listener_callback() {
           char status_str[64];
           parse_status(sigchld_status, status_str, sizeof(status_str));
 
-          LOGW("process %d received unknown sigchld_status %s", pid, status_str);
+          /* INFO: Name the process, so an init child that dies here (e.g. the
+                     SIGABRT seen at zygote restarts) can be identified. */
+          char comm_path[64], comm[64] = "?", exe[PATH_MAX] = "?";
+          snprintf(comm_path, sizeof(comm_path), "/proc/%d/comm", pid);
+          FILE *comm_fp = fopen(comm_path, "re");
+          if (comm_fp) {
+            if (fgets(comm, sizeof(comm), comm_fp)) comm[strcspn(comm, "\n")] = '\0';
+            fclose(comm_fp);
+          }
+          snprintf(comm_path, sizeof(comm_path), "/proc/%d/exe", pid);
+          ssize_t exe_len = readlink(comm_path, exe, sizeof(exe) - 1);
+          if (exe_len > 0) exe[exe_len] = '\0';
+
+          LOGW("process %d (%s, %s) received unknown sigchld_status %s", pid, comm, exe, status_str);
         }
 
         for (size_t i = 0; i < sigchld_process_count; i++) {
@@ -1726,9 +1739,19 @@ void sigchld_listener_callback() {
         }
 
         if (WIFSTOPPED(sigchld_status)) {
-          LOGV("detach process %d", pid);
+          /* FIX: a signal-delivery-stop (no ptrace event) carries a real signal
+                   for the process (e.g. SIGABRT from abort()). Detaching with 0
+                   silently dropped it; pass it on so the process behaves exactly
+                   as if it had never been traced. */
+          int pass_sig = 0;
+          if (WPTEVENT(sigchld_status) == 0) {
+            int sig = WSTOPSIG(sigchld_status);
+            if (sig != SIGSTOP && sig != SIGTSTP && sig != SIGTTIN && sig != SIGTTOU) pass_sig = sig;
+          }
 
-          ptrace(PTRACE_DETACH, pid, 0, 0);
+          LOGV("detach process %d (signal %d)", pid, pass_sig);
+
+          ptrace(PTRACE_DETACH, pid, 0, pass_sig);
         }
       }
     }
