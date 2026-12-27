@@ -1,6 +1,6 @@
 {
-  "version": "v1.0.0 (634-b7e7a24-release)",
-  "versionCode": 634,
-  "zipUrl": "https://github.com/ash-iir/ReZygisk/releases/download/v1.0.0-634-b7e7a24/ReZygisk-v1.0.0-634-b7e7a24-release.zip",
+  "version": "v1.0.0 (636-332904a-release)",
+  "versionCode": 636,
+  "zipUrl": "https://github.com/ash-iir/ReZygisk/releases/download/v1.0.0-636-332904a/ReZygisk-v1.0.0-636-332904a-release.zip",
   "changelog": "https://raw.githubusercontent.com/ash-iir/ReZygisk/refs/heads/main/CHANGELOG.md"
 }

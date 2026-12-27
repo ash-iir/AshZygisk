@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (636-332904a-release)
+
+- fix(webui): escape module names and map them by id on the modules page
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-634-b7e7a24...v1.0.0-636-332904a
+
+
 ## v1.0.0 (634-b7e7a24-release)
 
 - fix(webui): only remove known root artifacts in the detection cleaner
