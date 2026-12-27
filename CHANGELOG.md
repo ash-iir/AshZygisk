@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (643-a71c83a-release)
+
+- ptracer: keep soft-reboot recovery armed after a daemon-reported injection
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-641-7d4252f...v1.0.0-643-a71c83a
+
+
 ## v1.0.0 (641-7d4252f-release)
 
 - webui: remove the Duck Detector cleaner button from the home page
