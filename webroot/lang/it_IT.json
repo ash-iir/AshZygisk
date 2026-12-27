@@ -86,20 +86,36 @@
 			"orginalDevelopers": "Sviluppatore(i) originale del modulo",
 			"moduleLicense": "Licenza del Modulo",
 			"anonymousMemory": {
-				"title": "Anonymous memory",
-				"description": "Load ReZygisk and modules into anonymous memory to hide file paths in maps. Reboot to apply."
+				"title": "Memoria anonima",
+				"description": "Carica ReZygisk e i moduli in memoria anonima per nascondere i percorsi dei file in maps. Riavvia per applicare."
 			},
 			"cleanZygoteNext": {
-				"title": "Clean zygote_next mounts (Android 17+)",
-				"description": "Isolate /system/bin/zygote_next mount namespace and detach /adb mounts. Reboot to apply."
+				"title": "Pulisci i mount di zygote_next (Android 17+)",
+				"description": "Isola il namespace di mount di /system/bin/zygote_next e stacca i mount /adb. Riavvia per applicare."
 			},
 			"autoDetachInit": {
-				"title": "Auto-detach from init",
-				"description": "Detach ptrace from PID 1 once zygote injection completes (takes effect on reboot)"
+				"title": "Stacca automaticamente da init",
+				"description": "Rimuovi ptrace da PID 1 al termine dell'iniezione in zygote (effettivo al riavvio)"
 			},
 			"cleanAppMounts": {
-				"title": "Clean mounts for all apps",
-				"description": "Use a clean mount namespace for non-root apps without disabling Zygisk modules"
+				"title": "Mount puliti per tutte le app",
+				"description": "Usa un namespace di mount pulito per le app senza root senza disattivare i moduli Zygisk"
+			},
+			"status": {
+				"active": "Attivo",
+				"off": "Disattivato",
+				"rebootRequired": "Riavvio richiesto",
+				"unknown": "Sconosciuto",
+				"notPresent": "Non presente",
+				"clean": "Pulito",
+				"exposed": "Esposto",
+				"detached": "Scollegato",
+				"tracing": "Tracciamento"
+			},
+			"toasts": {
+				"updateFailed": "Impossibile aggiornare {name}",
+				"rebootToApply": "Riavvia per applicare {name}",
+				"appliesToNewApps": "Si applica subito alle app avviate da ora"
 			}
 		},
 		"mini_settings_language": {

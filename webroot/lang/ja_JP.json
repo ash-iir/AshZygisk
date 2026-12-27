@@ -86,20 +86,36 @@
 			"orginalDevelopers": "オリジナルのモジュールの開発者",
 			"moduleLicense": "モジュールのライセンス",
 			"anonymousMemory": {
-				"title": "Anonymous memory",
-				"description": "Load ReZygisk and modules into anonymous memory to hide file paths in maps. Reboot to apply."
+				"title": "匿名メモリ",
+				"description": "ReZygisk とモジュールを匿名メモリに読み込み、maps 上のファイルパスを隠します。再起動で適用。"
 			},
 			"cleanZygoteNext": {
-				"title": "Clean zygote_next mounts (Android 17+)",
-				"description": "Isolate /system/bin/zygote_next mount namespace and detach /adb mounts. Reboot to apply."
+				"title": "zygote_next のマウントをクリーン化 (Android 17+)",
+				"description": "/system/bin/zygote_next のマウント名前空間を分離し、/adb のマウントを外します。再起動で適用。"
 			},
 			"autoDetachInit": {
-				"title": "Auto-detach from init",
-				"description": "Detach ptrace from PID 1 once zygote injection completes (takes effect on reboot)"
+				"title": "init から自動で切り離す",
+				"description": "zygote への注入完了後に PID 1 の ptrace を外します (再起動後に有効)"
 			},
 			"cleanAppMounts": {
-				"title": "Clean mounts for all apps",
-				"description": "Use a clean mount namespace for non-root apps without disabling Zygisk modules"
+				"title": "すべてのアプリでクリーンなマウント",
+				"description": "Zygisk モジュールを無効にせず、root でないアプリにクリーンなマウント名前空間を使います"
+			},
+			"status": {
+				"active": "有効",
+				"off": "オフ",
+				"rebootRequired": "再起動が必要",
+				"unknown": "不明",
+				"notPresent": "未検出",
+				"clean": "クリーン済み",
+				"exposed": "露出",
+				"detached": "デタッチ済み",
+				"tracing": "トレース中"
+			},
+			"toasts": {
+				"updateFailed": "{name} を更新できませんでした",
+				"rebootToApply": "{name} を適用するには再起動してください",
+				"appliesToNewApps": "これから起動するアプリにすぐ適用されます"
 			}
 		},
 		"mini_settings_language": {

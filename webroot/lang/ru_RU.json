@@ -86,20 +86,36 @@
 			"orginalDevelopers": "Разработчик(и) оригинального модуля",
 			"moduleLicense": "Лицензия модуля",
 			"anonymousMemory": {
-				"title": "Anonymous memory",
-				"description": "Load ReZygisk and modules into anonymous memory to hide file paths in maps. Reboot to apply."
+				"title": "Анонимная память",
+				"description": "Загружать ReZygisk и модули в анонимную память, чтобы скрыть пути файлов в maps. Нужна перезагрузка."
 			},
 			"cleanZygoteNext": {
-				"title": "Clean zygote_next mounts (Android 17+)",
-				"description": "Isolate /system/bin/zygote_next mount namespace and detach /adb mounts. Reboot to apply."
+				"title": "Очистка монтирований zygote_next (Android 17+)",
+				"description": "Изолировать пространство монтирования /system/bin/zygote_next и отключить монтирования /adb. Нужна перезагрузка."
 			},
 			"autoDetachInit": {
-				"title": "Auto-detach from init",
-				"description": "Detach ptrace from PID 1 once zygote injection completes (takes effect on reboot)"
+				"title": "Автоотключение от init",
+				"description": "Снимать ptrace с PID 1 после внедрения в zygote (действует после перезагрузки)"
 			},
 			"cleanAppMounts": {
-				"title": "Clean mounts for all apps",
-				"description": "Use a clean mount namespace for non-root apps without disabling Zygisk modules"
+				"title": "Чистые монтирования для всех приложений",
+				"description": "Использовать чистое пространство монтирования для приложений без root, не отключая модули Zygisk"
+			},
+			"status": {
+				"active": "Активно",
+				"off": "Выкл",
+				"rebootRequired": "Требуется перезагрузка",
+				"unknown": "Неизвестно",
+				"notPresent": "Отсутствует",
+				"clean": "Очищено",
+				"exposed": "Обнаружено",
+				"detached": "Отключён",
+				"tracing": "Отслеживание"
+			},
+			"toasts": {
+				"updateFailed": "Не удалось изменить: {name}",
+				"rebootToApply": "Перезагрузите, чтобы применить: {name}",
+				"appliesToNewApps": "Сразу действует для новых запущенных приложений"
 			}
 		},
 		"mini_settings_language": {

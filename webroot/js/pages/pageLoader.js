@@ -598,9 +598,35 @@ export async function reloadPage() {
   utils.reapplyListeners()
 }
 
+/* INFO: Fill every key the selected language lacks with its English value, so a
+           missing translation shows English instead of "undefined". */
+function mergeStrings(base, override) {
+  if (!override || typeof override !== 'object') return base
+  if (!base || typeof base !== 'object') return override
+
+  const out = Array.isArray(base) ? [ ...base ] : { ...base }
+  for (const key of Object.keys(override)) {
+    const value = override[key]
+    if (value === undefined || value === null || value === '') continue
+
+    out[key] = (typeof value === 'object' && typeof base[key] === 'object') ? mergeStrings(base[key], value) : value
+  }
+
+  return out
+}
+
+function fetchLanguage(langId) {
+  return fetch(`lang/${langId}.json`).then((response) => response.json())
+}
+
 export function getStrings(pageId, forceDefault = false) {
-  return fetch(`lang/${forceDefault ? 'en_US' : (localStorage.getItem(`/${moduleName}/language`) || 'en_US')}.json`)
-    .then((response) => response.json())
+  const langId = forceDefault ? 'en_US' : (localStorage.getItem(`/${moduleName}/language`) || 'en_US')
+  const loader = langId === 'en_US'
+    ? fetchLanguage('en_US')
+    : Promise.all([ fetchLanguage('en_US').catch(() => null), fetchLanguage(langId) ])
+        .then(([ fallback, selected ]) => mergeStrings(fallback, selected))
+
+  return loader
     .then((data) => {
       return {
         ...data.pages[pageId],

@@ -86,20 +86,36 @@
 			"orginalDevelopers": "原始模块开发者",
 			"moduleLicense": "模块许可证",
 			"anonymousMemory": {
-				"title": "Anonymous memory",
-				"description": "Load ReZygisk and modules into anonymous memory to hide file paths in maps. Reboot to apply."
+				"title": "匿名内存",
+				"description": "将 ReZygisk 和模块加载到匿名内存，隐藏 maps 中的文件路径。重启后生效。"
 			},
 			"cleanZygoteNext": {
-				"title": "Clean zygote_next mounts (Android 17+)",
-				"description": "Isolate /system/bin/zygote_next mount namespace and detach /adb mounts. Reboot to apply."
+				"title": "清理 zygote_next 挂载 (Android 17+)",
+				"description": "隔离 /system/bin/zygote_next 的挂载命名空间并分离 /adb 挂载。重启后生效。"
 			},
 			"autoDetachInit": {
-				"title": "Auto-detach from init",
-				"description": "Detach ptrace from PID 1 once zygote injection completes (takes effect on reboot)"
+				"title": "自动脱离 init",
+				"description": "zygote 注入完成后解除对 PID 1 的 ptrace（重启后生效）"
 			},
 			"cleanAppMounts": {
-				"title": "Clean mounts for all apps",
-				"description": "Use a clean mount namespace for non-root apps without disabling Zygisk modules"
+				"title": "为所有应用使用干净挂载",
+				"description": "在不停用 Zygisk 模块的情况下为非 root 应用使用干净的挂载命名空间"
+			},
+			"status": {
+				"active": "已启用",
+				"off": "已关闭",
+				"rebootRequired": "需要重启",
+				"unknown": "未知",
+				"notPresent": "不存在",
+				"clean": "已清理",
+				"exposed": "已暴露",
+				"detached": "已分离",
+				"tracing": "追踪中"
+			},
+			"toasts": {
+				"updateFailed": "无法更新 {name}",
+				"rebootToApply": "重启以应用 {name}",
+				"appliesToNewApps": "对之后启动的应用立即生效"
 			}
 		},
 		"mini_settings_language": {

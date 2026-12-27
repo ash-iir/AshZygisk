@@ -1,4 +1,4 @@
-import { loadPage } from '../pageLoader.js'
+import { getStrings, loadPage } from '../pageLoader.js'
 import utils from '../utils.js'
 import { exec, fullScreen, toast } from '../../kernelsu.js'
 
@@ -19,6 +19,16 @@ export async function onceViewAfterUpdate() {
 }
 
 export async function load() {
+  /* INFO: Status labels and toasts come from the language files (getStrings falls
+             back to English per key), so they follow the selected language. */
+  const settingsStrings = (await getStrings('settings')) || {}
+  const statusStrings = settingsStrings.status || {}
+  const toastStrings = settingsStrings.toasts || {}
+  const label = (key, fallback) => `[${statusStrings[key] || fallback}]`
+  const settingName = (key, fallback) => (settingsStrings[key] && settingsStrings[key].title) || fallback
+  const failedToast = (key, fallback) => (toastStrings.updateFailed || 'Failed to update {name}').replace('{name}', settingName(key, fallback))
+  const rebootToast = (key, fallback) => (toastStrings.rebootToApply || 'Reboot to apply {name}').replace('{name}', settingName(key, fallback))
+
   let ConfigState = {
     disableFullscreen: false,
     enableSystemFont: false
@@ -104,19 +114,19 @@ export async function load() {
           if (!rz_anon_mem_switch.id.startsWith('page_')) {
             rz_anon_mem_switch.checked = !wantEnabled
           }
-          toast('Failed to update Anonymous Memory setting')
+          toast(failedToast('anonymousMemory', 'Anonymous memory'))
           return
         }
 
         if (rz_anon_mem_status && !rz_anon_mem_status.id.startsWith('page_')) {
-          rz_anon_mem_status.textContent = '[Reboot required]'
+          rz_anon_mem_status.textContent = label('rebootRequired', 'Reboot required')
         }
-        toast('Reboot to apply Anonymous Memory change')
+        toast(rebootToast('anonymousMemory', 'Anonymous memory'))
       } catch (_) {
         if (!rz_anon_mem_switch.id.startsWith('page_')) {
           rz_anon_mem_switch.checked = !wantEnabled
         }
-        toast('Failed to update Anonymous Memory setting')
+        toast(failedToast('anonymousMemory', 'Anonymous memory'))
       }
     })
   }
@@ -134,19 +144,19 @@ export async function load() {
           if (!rz_zygote_next_switch.id.startsWith('page_')) {
             rz_zygote_next_switch.checked = !wantEnabled
           }
-          toast('Failed to update zygote_next mount cleanup setting')
+          toast(failedToast('cleanZygoteNext', 'Clean zygote_next mounts'))
           return
         }
 
         if (rz_zygote_next_status && !rz_zygote_next_status.id.startsWith('page_')) {
-          rz_zygote_next_status.textContent = '[Reboot required]'
+          rz_zygote_next_status.textContent = label('rebootRequired', 'Reboot required')
         }
-        toast('Reboot to apply zygote_next mount cleanup')
+        toast(rebootToast('cleanZygoteNext', 'Clean zygote_next mounts'))
       } catch (_) {
         if (!rz_zygote_next_switch.id.startsWith('page_')) {
           rz_zygote_next_switch.checked = !wantEnabled
         }
-        toast('Failed to update zygote_next mount cleanup setting')
+        toast(failedToast('cleanZygoteNext', 'Clean zygote_next mounts'))
       }
     })
   }
@@ -164,19 +174,19 @@ export async function load() {
           if (!rz_auto_detach_switch.id.startsWith('page_')) {
             rz_auto_detach_switch.checked = !wantEnabled
           }
-          toast('Failed to update Auto-detach from init setting')
+          toast(failedToast('autoDetachInit', 'Auto-detach from init'))
           return
         }
 
         if (rz_auto_detach_status && !rz_auto_detach_status.id.startsWith('page_')) {
-          rz_auto_detach_status.textContent = '[Reboot required]'
+          rz_auto_detach_status.textContent = label('rebootRequired', 'Reboot required')
         }
-        toast('Reboot to apply Auto-detach from init setting')
+        toast(rebootToast('autoDetachInit', 'Auto-detach from init'))
       } catch (_) {
         if (!rz_auto_detach_switch.id.startsWith('page_')) {
           rz_auto_detach_switch.checked = !wantEnabled
         }
-        toast('Failed to update Auto-detach from init setting')
+        toast(failedToast('autoDetachInit', 'Auto-detach from init'))
       }
     })
   }
@@ -194,19 +204,19 @@ export async function load() {
           if (!rz_clean_app_mns_switch.id.startsWith('page_')) {
             rz_clean_app_mns_switch.checked = !wantEnabled
           }
-          toast('Failed to update Clean mounts for all apps setting')
+          toast(failedToast('cleanAppMounts', 'Clean mounts for all apps'))
           return
         }
 
         if (rz_clean_app_mns_status && !rz_clean_app_mns_status.id.startsWith('page_')) {
-          rz_clean_app_mns_status.textContent = wantEnabled ? '[Active]' : '[Off]'
+          rz_clean_app_mns_status.textContent = wantEnabled ? label('active', 'Active') : label('off', 'Off')
         }
-        toast('Applies immediately to newly launched apps')
+        toast(toastStrings.appliesToNewApps || 'Applies immediately to newly launched apps')
       } catch (_) {
         if (!rz_clean_app_mns_switch.id.startsWith('page_')) {
           rz_clean_app_mns_switch.checked = !wantEnabled
         }
-        toast('Failed to update Clean mounts for all apps setting')
+        toast(failedToast('cleanAppMounts', 'Clean mounts for all apps'))
       }
     })
   }
@@ -223,11 +233,11 @@ export async function load() {
         const live = await exec('p=$(pidof -s zygote64 || pidof -s zygote); if [ -n "$p" ] && [ -r "/proc/$p/maps" ]; then grep -q "libzygisk.so" "/proc/$p/maps"; rc=$?; [ $rc -eq 0 ] && echo FILE || { [ $rc -eq 1 ] && echo ANON || echo UNKNOWN; }; else echo UNKNOWN; fi')
         if (!rz_anon_mem_status.id.startsWith('page_') && !anonTouched) {
           const state = (live.stdout || '').trim()
-          if (enabled && state === 'ANON') rz_anon_mem_status.textContent = '[Active]'
-          else if (enabled && state === 'FILE') rz_anon_mem_status.textContent = '[Reboot required]'
-          else if (!enabled && state === 'ANON') rz_anon_mem_status.textContent = '[Reboot required]'
-          else if (!enabled && state === 'FILE') rz_anon_mem_status.textContent = '[Off]'
-          else rz_anon_mem_status.textContent = '[Unknown]'
+          if (enabled && state === 'ANON') rz_anon_mem_status.textContent = label('active', 'Active')
+          else if (enabled && state === 'FILE') rz_anon_mem_status.textContent = label('rebootRequired', 'Reboot required')
+          else if (!enabled && state === 'ANON') rz_anon_mem_status.textContent = label('rebootRequired', 'Reboot required')
+          else if (!enabled && state === 'FILE') rz_anon_mem_status.textContent = label('off', 'Off')
+          else rz_anon_mem_status.textContent = label('unknown', 'Unknown')
         }
       }
     } catch (_) {
@@ -249,10 +259,10 @@ export async function load() {
         const live = await exec('p=$(pidof -s zygote_next); if [ -z "$p" ]; then echo NONE; elif [ -r "/proc/$p/mountinfo" ]; then grep -qE "( /adb/| /data/adb/modules| KSU | magisk | APatch )" "/proc/$p/mountinfo"; rc=$?; [ $rc -eq 0 ] && echo EXPOSED || { [ $rc -eq 1 ] && echo CLEAN || echo UNKNOWN; }; else echo UNKNOWN; fi')
         if (!rz_zygote_next_status.id.startsWith('page_') && !zygoteNextTouched) {
           const state = (live.stdout || '').trim()
-          if (state === 'NONE') rz_zygote_next_status.textContent = '[Not present]'
-          else if (state === 'CLEAN') rz_zygote_next_status.textContent = '[Clean]'
-          else if (state === 'EXPOSED') rz_zygote_next_status.textContent = enabled ? '[Reboot required]' : '[Exposed]'
-          else rz_zygote_next_status.textContent = '[Unknown]'
+          if (state === 'NONE') rz_zygote_next_status.textContent = label('notPresent', 'Not present')
+          else if (state === 'CLEAN') rz_zygote_next_status.textContent = label('clean', 'Clean')
+          else if (state === 'EXPOSED') rz_zygote_next_status.textContent = enabled ? label('rebootRequired', 'Reboot required') : label('exposed', 'Exposed')
+          else rz_zygote_next_status.textContent = label('unknown', 'Unknown')
         }
       }
     } catch (_) {
@@ -274,9 +284,9 @@ export async function load() {
         const live = await exec('if [ -r /proc/1/status ]; then tp=$(grep -m1 "^TracerPid:" /proc/1/status | tr -dc "0-9"); if [ "$tp" = "0" ]; then echo DETACHED; elif [ -n "$tp" ]; then echo TRACING; else echo UNKNOWN; fi; else echo UNKNOWN; fi')
         if (!rz_auto_detach_status.id.startsWith('page_') && !autoDetachTouched) {
           const state = (live.stdout || '').trim()
-          if (state === 'DETACHED') rz_auto_detach_status.textContent = enabled ? '[Detached]' : '[Reboot required]'
-          else if (state === 'TRACING') rz_auto_detach_status.textContent = enabled ? '[Reboot required]' : '[Tracing]'
-          else rz_auto_detach_status.textContent = '[Unknown]'
+          if (state === 'DETACHED') rz_auto_detach_status.textContent = enabled ? label('detached', 'Detached') : label('rebootRequired', 'Reboot required')
+          else if (state === 'TRACING') rz_auto_detach_status.textContent = enabled ? label('rebootRequired', 'Reboot required') : label('tracing', 'Tracing')
+          else rz_auto_detach_status.textContent = label('unknown', 'Unknown')
         }
       }
     } catch (_) {
@@ -294,7 +304,7 @@ export async function load() {
         rz_clean_app_mns_switch.checked = enabled
       }
       if (rz_clean_app_mns_status && !rz_clean_app_mns_status.id.startsWith('page_') && !cleanAppMnsTouched) {
-        rz_clean_app_mns_status.textContent = enabled ? '[Active]' : '[Off]'
+        rz_clean_app_mns_status.textContent = enabled ? label('active', 'Active') : label('off', 'Off')
       }
     } catch (_) {
       if (!rz_clean_app_mns_switch.id.startsWith('page_') && !cleanAppMnsTouched) {

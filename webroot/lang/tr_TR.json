@@ -86,20 +86,36 @@
 			"orginalDevelopers": "Orijinal Modül Geliştirici(leri)",
 			"moduleLicense": "Modül Lisansı",
 			"anonymousMemory": {
-				"title": "Anonymous memory",
-				"description": "Load ReZygisk and modules into anonymous memory to hide file paths in maps. Reboot to apply."
+				"title": "Anonim bellek",
+				"description": "ReZygisk ve modülleri anonim belleğe yükleyerek maps içindeki dosya yollarını gizler. Uygulamak için yeniden başlatın."
 			},
 			"cleanZygoteNext": {
-				"title": "Clean zygote_next mounts (Android 17+)",
-				"description": "Isolate /system/bin/zygote_next mount namespace and detach /adb mounts. Reboot to apply."
+				"title": "zygote_next bağlamalarını temizle (Android 17+)",
+				"description": "/system/bin/zygote_next bağlama alanını ayırır ve /adb bağlamalarını kaldırır. Uygulamak için yeniden başlatın."
 			},
 			"autoDetachInit": {
-				"title": "Auto-detach from init",
-				"description": "Detach ptrace from PID 1 once zygote injection completes (takes effect on reboot)"
+				"title": "init'ten otomatik ayrıl",
+				"description": "zygote enjeksiyonu bitince PID 1 üzerindeki ptrace'i kaldırır (yeniden başlatınca geçerli)"
 			},
 			"cleanAppMounts": {
-				"title": "Clean mounts for all apps",
-				"description": "Use a clean mount namespace for non-root apps without disabling Zygisk modules"
+				"title": "Tüm uygulamalar için temiz bağlamalar",
+				"description": "Zygisk modüllerini kapatmadan root olmayan uygulamalar için temiz bağlama alanı kullanır"
+			},
+			"status": {
+				"active": "Etkin",
+				"off": "Kapalı",
+				"rebootRequired": "Yeniden başlatma gerekli",
+				"unknown": "Bilinmiyor",
+				"notPresent": "Mevcut değil",
+				"clean": "Temizlendi",
+				"exposed": "Açıkta",
+				"detached": "Ayrıldı",
+				"tracing": "İzleniyor"
+			},
+			"toasts": {
+				"updateFailed": "{name} güncellenemedi",
+				"rebootToApply": "{name} için yeniden başlatın",
+				"appliesToNewApps": "Yeni açılan uygulamalarda hemen geçerli"
 			}
 		},
 		"mini_settings_language": {

@@ -86,20 +86,36 @@
 			"orginalDevelopers": "Розробник(и) оригінального модуля",
 			"moduleLicense": "Ліцензія модуля",
 			"anonymousMemory": {
-				"title": "Anonymous memory",
-				"description": "Load ReZygisk and modules into anonymous memory to hide file paths in maps. Reboot to apply."
+				"title": "Анонімна пам'ять",
+				"description": "Завантажувати ReZygisk і модулі в анонімну пам'ять, щоб приховати шляхи файлів у maps. Потрібне перезавантаження."
 			},
 			"cleanZygoteNext": {
-				"title": "Clean zygote_next mounts (Android 17+)",
-				"description": "Isolate /system/bin/zygote_next mount namespace and detach /adb mounts. Reboot to apply."
+				"title": "Очищення монтувань zygote_next (Android 17+)",
+				"description": "Ізолювати простір монтування /system/bin/zygote_next і від'єднати монтування /adb. Потрібне перезавантаження."
 			},
 			"autoDetachInit": {
-				"title": "Auto-detach from init",
-				"description": "Detach ptrace from PID 1 once zygote injection completes (takes effect on reboot)"
+				"title": "Автовід'єднання від init",
+				"description": "Знімати ptrace з PID 1 після впровадження в zygote (діє після перезавантаження)"
 			},
 			"cleanAppMounts": {
-				"title": "Clean mounts for all apps",
-				"description": "Use a clean mount namespace for non-root apps without disabling Zygisk modules"
+				"title": "Чисті монтування для всіх застосунків",
+				"description": "Використовувати чистий простір монтування для застосунків без root, не вимикаючи модулі Zygisk"
+			},
+			"status": {
+				"active": "Активно",
+				"off": "Вимк",
+				"rebootRequired": "Потрібне перезавантаження",
+				"unknown": "Невідомо",
+				"notPresent": "Відсутній",
+				"clean": "Очищено",
+				"exposed": "Виявлено",
+				"detached": "Відключено",
+				"tracing": "Відстеження"
+			},
+			"toasts": {
+				"updateFailed": "Не вдалося змінити: {name}",
+				"rebootToApply": "Перезавантажте, щоб застосувати: {name}",
+				"appliesToNewApps": "Одразу діє для нових запущених застосунків"
 			}
 		},
 		"mini_settings_language": {

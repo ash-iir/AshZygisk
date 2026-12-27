@@ -86,20 +86,36 @@
 			"orginalDevelopers": "المطورون الأصليون للإضافة",
 			"moduleLicense": "ترخيص الإضافة",
 			"anonymousMemory": {
-				"title": "Anonymous memory",
-				"description": "Load ReZygisk and modules into anonymous memory to hide file paths in maps. Reboot to apply."
+				"title": "الذاكرة المجهولة",
+				"description": "تحميل ReZygisk والوحدات في ذاكرة مجهولة لإخفاء مسارات الملفات في maps. أعد التشغيل للتطبيق."
 			},
 			"cleanZygoteNext": {
-				"title": "Clean zygote_next mounts (Android 17+)",
-				"description": "Isolate /system/bin/zygote_next mount namespace and detach /adb mounts. Reboot to apply."
+				"title": "تنظيف تحميلات zygote_next (أندرويد 17+)",
+				"description": "عزل مساحة تحميل /system/bin/zygote_next وفصل تحميلات /adb. أعد التشغيل للتطبيق."
 			},
 			"autoDetachInit": {
-				"title": "Auto-detach from init",
-				"description": "Detach ptrace from PID 1 once zygote injection completes (takes effect on reboot)"
+				"title": "الفصل التلقائي عن init",
+				"description": "فصل ptrace عن PID 1 بعد اكتمال الحقن في zygote (يسري بعد إعادة التشغيل)"
 			},
 			"cleanAppMounts": {
-				"title": "Clean mounts for all apps",
-				"description": "Use a clean mount namespace for non-root apps without disabling Zygisk modules"
+				"title": "تحميلات نظيفة لكل التطبيقات",
+				"description": "استخدام مساحة تحميل نظيفة للتطبيقات غير الجذرية دون تعطيل وحدات Zygisk"
+			},
+			"status": {
+				"active": "نشط",
+				"off": "متوقف",
+				"rebootRequired": "يلزم إعادة التشغيل",
+				"unknown": "غير معروف",
+				"notPresent": "غير موجود",
+				"clean": "نظيف",
+				"exposed": "مكشوف",
+				"detached": "مفصول",
+				"tracing": "قيد التتبع"
+			},
+			"toasts": {
+				"updateFailed": "تعذر تحديث {name}",
+				"rebootToApply": "أعد التشغيل لتطبيق {name}",
+				"appliesToNewApps": "يسري فورًا على التطبيقات التي تُفتح بعد الآن"
 			}
 		},
 		"mini_settings_language": {

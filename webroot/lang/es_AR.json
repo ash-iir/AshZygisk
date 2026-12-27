@@ -86,20 +86,36 @@
 			"orginalDevelopers": "Desarrollador(es) del Modulo Original",
 			"moduleLicense": "Licencia del Modulo",
 			"anonymousMemory": {
-				"title": "Anonymous memory",
-				"description": "Load ReZygisk and modules into anonymous memory to hide file paths in maps. Reboot to apply."
+				"title": "Memoria anónima",
+				"description": "Cargar ReZygisk y los módulos en memoria anónima para ocultar rutas de archivos en maps. Reiniciá para aplicar."
 			},
 			"cleanZygoteNext": {
-				"title": "Clean zygote_next mounts (Android 17+)",
-				"description": "Isolate /system/bin/zygote_next mount namespace and detach /adb mounts. Reboot to apply."
+				"title": "Limpiar montajes de zygote_next (Android 17+)",
+				"description": "Aislar el espacio de montaje de /system/bin/zygote_next y separar los montajes de /adb. Reiniciá para aplicar."
 			},
 			"autoDetachInit": {
-				"title": "Auto-detach from init",
-				"description": "Detach ptrace from PID 1 once zygote injection completes (takes effect on reboot)"
+				"title": "Desvincular de init automáticamente",
+				"description": "Quitar ptrace de PID 1 cuando termina la inyección en zygote (se aplica al reiniciar)"
 			},
 			"cleanAppMounts": {
-				"title": "Clean mounts for all apps",
-				"description": "Use a clean mount namespace for non-root apps without disabling Zygisk modules"
+				"title": "Montajes limpios para todas las apps",
+				"description": "Usar un espacio de montaje limpio para apps sin root sin desactivar los módulos Zygisk"
+			},
+			"status": {
+				"active": "Activo",
+				"off": "Desactivado",
+				"rebootRequired": "Reinicio requerido",
+				"unknown": "Desconocido",
+				"notPresent": "No presente",
+				"clean": "Limpio",
+				"exposed": "Expuesto",
+				"detached": "Desacoplado",
+				"tracing": "Rastreando"
+			},
+			"toasts": {
+				"updateFailed": "No se pudo actualizar {name}",
+				"rebootToApply": "Reiniciá para aplicar {name}",
+				"appliesToNewApps": "Se aplica al instante a las apps que se abran"
 			}
 		},
 		"mini_settings_language": {

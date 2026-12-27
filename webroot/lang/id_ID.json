@@ -86,20 +86,36 @@
 			"orginalDevelopers": "Pengembang Modul Asli",
 			"moduleLicense": "Lisensi Modul",
 			"anonymousMemory": {
-				"title": "Anonymous memory",
-				"description": "Load ReZygisk and modules into anonymous memory to hide file paths in maps. Reboot to apply."
+				"title": "Memori anonim",
+				"description": "Muat ReZygisk dan modul ke memori anonim untuk menyembunyikan jalur file di maps. Mulai ulang untuk menerapkan."
 			},
 			"cleanZygoteNext": {
-				"title": "Clean zygote_next mounts (Android 17+)",
-				"description": "Isolate /system/bin/zygote_next mount namespace and detach /adb mounts. Reboot to apply."
+				"title": "Bersihkan mount zygote_next (Android 17+)",
+				"description": "Pisahkan namespace mount /system/bin/zygote_next dan lepas mount /adb. Mulai ulang untuk menerapkan."
 			},
 			"autoDetachInit": {
-				"title": "Auto-detach from init",
-				"description": "Detach ptrace from PID 1 once zygote injection completes (takes effect on reboot)"
+				"title": "Lepas otomatis dari init",
+				"description": "Lepas ptrace dari PID 1 setelah injeksi zygote selesai (berlaku setelah mulai ulang)"
 			},
 			"cleanAppMounts": {
-				"title": "Clean mounts for all apps",
-				"description": "Use a clean mount namespace for non-root apps without disabling Zygisk modules"
+				"title": "Mount bersih untuk semua aplikasi",
+				"description": "Gunakan namespace mount bersih untuk aplikasi non-root tanpa menonaktifkan modul Zygisk"
+			},
+			"status": {
+				"active": "Aktif",
+				"off": "Mati",
+				"rebootRequired": "Perlu mulai ulang",
+				"unknown": "Tidak diketahui",
+				"notPresent": "Tidak ada",
+				"clean": "Dibersihkan",
+				"exposed": "Terbuka",
+				"detached": "Terlepas",
+				"tracing": "Melacak"
+			},
+			"toasts": {
+				"updateFailed": "Gagal memperbarui {name}",
+				"rebootToApply": "Mulai ulang untuk menerapkan {name}",
+				"appliesToNewApps": "Langsung berlaku untuk aplikasi yang baru dibuka"
 			}
 		},
 		"mini_settings_language": {

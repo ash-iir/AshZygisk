@@ -86,20 +86,36 @@
 			"orginalDevelopers": "원작 모듈 개발자",
 			"moduleLicense": "모듈 라이선스",
 			"anonymousMemory": {
-				"title": "Anonymous memory",
-				"description": "Load ReZygisk and modules into anonymous memory to hide file paths in maps. Reboot to apply."
+				"title": "익명 메모리",
+				"description": "ReZygisk와 모듈을 익명 메모리에 로드해 maps에서 파일 경로를 숨깁니다. 재부팅 후 적용됩니다."
 			},
 			"cleanZygoteNext": {
-				"title": "Clean zygote_next mounts (Android 17+)",
-				"description": "Isolate /system/bin/zygote_next mount namespace and detach /adb mounts. Reboot to apply."
+				"title": "zygote_next 마운트 정리 (Android 17+)",
+				"description": "/system/bin/zygote_next 마운트 네임스페이스를 분리하고 /adb 마운트를 해제합니다. 재부팅 후 적용됩니다."
 			},
 			"autoDetachInit": {
-				"title": "Auto-detach from init",
-				"description": "Detach ptrace from PID 1 once zygote injection completes (takes effect on reboot)"
+				"title": "init에서 자동 분리",
+				"description": "zygote 주입이 끝나면 PID 1의 ptrace를 해제합니다 (재부팅 후 적용)"
 			},
 			"cleanAppMounts": {
-				"title": "Clean mounts for all apps",
-				"description": "Use a clean mount namespace for non-root apps without disabling Zygisk modules"
+				"title": "모든 앱에 깨끗한 마운트",
+				"description": "Zygisk 모듈을 끄지 않고 루트가 아닌 앱에 깨끗한 마운트 네임스페이스를 사용합니다"
+			},
+			"status": {
+				"active": "활성",
+				"off": "꺼짐",
+				"rebootRequired": "재부팅 필요",
+				"unknown": "알 수 없음",
+				"notPresent": "없음",
+				"clean": "정리됨",
+				"exposed": "노출됨",
+				"detached": "분리됨",
+				"tracing": "추적 중"
+			},
+			"toasts": {
+				"updateFailed": "{name}을(를) 변경하지 못했습니다",
+				"rebootToApply": "{name}을(를) 적용하려면 재부팅하세요",
+				"appliesToNewApps": "새로 실행하는 앱에 바로 적용됩니다"
 			}
 		},
 		"mini_settings_language": {

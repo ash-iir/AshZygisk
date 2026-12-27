@@ -100,6 +100,22 @@
 			"cleanAppMounts": {
 				"title": "Clean mounts for all apps",
 				"description": "Use a clean mount namespace for non-root apps without disabling Zygisk modules"
+			},
+			"status": {
+				"active": "Active",
+				"off": "Off",
+				"rebootRequired": "Reboot required",
+				"unknown": "Unknown",
+				"notPresent": "Not present",
+				"clean": "Cleaned",
+				"exposed": "Exposed",
+				"detached": "Detached",
+				"tracing": "Tracing"
+			},
+			"toasts": {
+				"updateFailed": "Failed to update {name}",
+				"rebootToApply": "Reboot to apply {name}",
+				"appliesToNewApps": "Applies immediately to newly launched apps"
 			}
 		},
 		"mini_settings_language": {

@@ -86,20 +86,36 @@
 			"orginalDevelopers": "Original Modul Entwickler*innen",
 			"moduleLicense": "Modul Lizenz",
 			"anonymousMemory": {
-				"title": "Anonymous memory",
-				"description": "Load ReZygisk and modules into anonymous memory to hide file paths in maps. Reboot to apply."
+				"title": "Anonymer Speicher",
+				"description": "ReZygisk und Module in anonymen Speicher laden, um Dateipfade in maps zu verbergen. Neustart zum Anwenden."
 			},
 			"cleanZygoteNext": {
-				"title": "Clean zygote_next mounts (Android 17+)",
-				"description": "Isolate /system/bin/zygote_next mount namespace and detach /adb mounts. Reboot to apply."
+				"title": "zygote_next-Mounts bereinigen (Android 17+)",
+				"description": "Mount-Namespace von /system/bin/zygote_next isolieren und /adb-Mounts lösen. Neustart zum Anwenden."
 			},
 			"autoDetachInit": {
-				"title": "Auto-detach from init",
-				"description": "Detach ptrace from PID 1 once zygote injection completes (takes effect on reboot)"
+				"title": "Automatisch von init lösen",
+				"description": "ptrace von PID 1 lösen, sobald die Zygote-Injektion fertig ist (wirkt nach Neustart)"
 			},
 			"cleanAppMounts": {
-				"title": "Clean mounts for all apps",
-				"description": "Use a clean mount namespace for non-root apps without disabling Zygisk modules"
+				"title": "Saubere Mounts für alle Apps",
+				"description": "Sauberen Mount-Namespace für Apps ohne Root nutzen, ohne Zygisk-Module zu deaktivieren"
+			},
+			"status": {
+				"active": "Aktiv",
+				"off": "Aus",
+				"rebootRequired": "Neustart erforderlich",
+				"unknown": "Unbekannt",
+				"notPresent": "Nicht vorhanden",
+				"clean": "Bereinigt",
+				"exposed": "Freigelegt",
+				"detached": "Getrennt",
+				"tracing": "Wird verfolgt"
+			},
+			"toasts": {
+				"updateFailed": "{name} konnte nicht geändert werden",
+				"rebootToApply": "Neustart nötig, um {name} anzuwenden",
+				"appliesToNewApps": "Gilt sofort für neu gestartete Apps"
 			}
 		},
 		"mini_settings_language": {

@@ -86,20 +86,36 @@
 			"orginalDevelopers": "Desenvolvedor(es) do Módulo Original",
 			"moduleLicense": "Licença do Módulo",
 			"anonymousMemory": {
-				"title": "Anonymous memory",
-				"description": "Load ReZygisk and modules into anonymous memory to hide file paths in maps. Reboot to apply."
+				"title": "Memória anônima",
+				"description": "Carregar o ReZygisk e os módulos em memória anônima para esconder caminhos de arquivos no maps. Reinicie para aplicar."
 			},
 			"cleanZygoteNext": {
-				"title": "Clean zygote_next mounts (Android 17+)",
-				"description": "Isolate /system/bin/zygote_next mount namespace and detach /adb mounts. Reboot to apply."
+				"title": "Limpar montagens do zygote_next (Android 17+)",
+				"description": "Isolar o namespace de montagem do /system/bin/zygote_next e desanexar as montagens de /adb. Reinicie para aplicar."
 			},
 			"autoDetachInit": {
-				"title": "Auto-detach from init",
-				"description": "Detach ptrace from PID 1 once zygote injection completes (takes effect on reboot)"
+				"title": "Desanexar do init automaticamente",
+				"description": "Remover o ptrace do PID 1 quando a injeção no zygote terminar (vale após reiniciar)"
 			},
 			"cleanAppMounts": {
-				"title": "Clean mounts for all apps",
-				"description": "Use a clean mount namespace for non-root apps without disabling Zygisk modules"
+				"title": "Montagens limpas para todos os apps",
+				"description": "Usar um namespace de montagem limpo para apps sem root sem desativar os módulos Zygisk"
+			},
+			"status": {
+				"active": "Ativo",
+				"off": "Desativado",
+				"rebootRequired": "Reinicialização necessária",
+				"unknown": "Desconhecido",
+				"notPresent": "Não presente",
+				"clean": "Limpo",
+				"exposed": "Exposto",
+				"detached": "Desanexado",
+				"tracing": "Rastreando"
+			},
+			"toasts": {
+				"updateFailed": "Não foi possível atualizar {name}",
+				"rebootToApply": "Reinicie para aplicar {name}",
+				"appliesToNewApps": "Vale na hora para apps abertos a partir de agora"
 			}
 		},
 		"mini_settings_language": {

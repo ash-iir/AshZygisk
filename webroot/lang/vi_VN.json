@@ -86,20 +86,36 @@
 			"orginalDevelopers": "Những nhà phát triển mô-đun gốc",
 			"moduleLicense": "Giấy phép bản quyền mô-đun",
 			"anonymousMemory": {
-				"title": "Anonymous memory",
-				"description": "Load ReZygisk and modules into anonymous memory to hide file paths in maps. Reboot to apply."
+				"title": "Bộ nhớ ẩn danh",
+				"description": "Nạp ReZygisk và mô-đun vào bộ nhớ ẩn danh để ẩn đường dẫn tệp trong maps. Khởi động lại để áp dụng."
 			},
 			"cleanZygoteNext": {
-				"title": "Clean zygote_next mounts (Android 17+)",
-				"description": "Isolate /system/bin/zygote_next mount namespace and detach /adb mounts. Reboot to apply."
+				"title": "Dọn mount của zygote_next (Android 17+)",
+				"description": "Tách namespace mount của /system/bin/zygote_next và gỡ các mount /adb. Khởi động lại để áp dụng."
 			},
 			"autoDetachInit": {
-				"title": "Auto-detach from init",
-				"description": "Detach ptrace from PID 1 once zygote injection completes (takes effect on reboot)"
+				"title": "Tự tách khỏi init",
+				"description": "Gỡ ptrace khỏi PID 1 khi tiêm vào zygote xong (có hiệu lực sau khi khởi động lại)"
 			},
 			"cleanAppMounts": {
-				"title": "Clean mounts for all apps",
-				"description": "Use a clean mount namespace for non-root apps without disabling Zygisk modules"
+				"title": "Mount sạch cho mọi ứng dụng",
+				"description": "Dùng namespace mount sạch cho ứng dụng không root mà không tắt mô-đun Zygisk"
+			},
+			"status": {
+				"active": "Hoạt động",
+				"off": "Tắt",
+				"rebootRequired": "Cần khởi động lại",
+				"unknown": "Không xác định",
+				"notPresent": "Không có",
+				"clean": "Đã dọn",
+				"exposed": "Bị lộ",
+				"detached": "Đã tách",
+				"tracing": "Đang theo dõi"
+			},
+			"toasts": {
+				"updateFailed": "Không thể cập nhật {name}",
+				"rebootToApply": "Khởi động lại để áp dụng {name}",
+				"appliesToNewApps": "Áp dụng ngay cho ứng dụng mở mới"
 			}
 		},
 		"mini_settings_language": {
