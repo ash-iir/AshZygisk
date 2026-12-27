@@ -575,6 +575,33 @@ static void adopt_running_zygote_next(void) {
   LOGI("zygote_next: adopted running pid %d (cleaned: %s)", pid, zygote_next_cleaned ? "yes" : "no");
 }
 
+/* INFO: Ensure a live pidfd/poll watch exists on the currently running zygote of
+           this ABI. The monitor normally starts watching a zygote when it injects
+           it (watch_zygote_pid in the exec path), but after a hot reload or a
+           zygote restart this session missed, status->zygote_injected can be true
+           (reported by the daemon or loaded from the previous monitor's state)
+           while nothing is watching the live process. Without a watch,
+           handle_zygote_exit never fires on the next restart, so after auto-detach
+           init is never re-seized and the restarted zygote is never re-injected -
+           every Zygisk module then dies. Adopt the live pid here so the
+           restart-recovery path stays armed. Returns true when a live zygote is
+           being watched. */
+static bool ensure_watching_live_zygote(struct rezygiskd_status *status, bool is_64bit) {
+  if (status->zygote_pid > 0 && kill(status->zygote_pid, 0) == 0) return true;
+
+  pid_t live = find_init_child_by_cmdline(is_64bit ? "zygote64" : "zygote");
+  if (live <= 0) return false;
+
+  watch_zygote_pid(status, live, is_64bit);
+  if (status->zygote_pid > 0) {
+    LOGI("Adopted live Zygote%s pid %d for soft-reboot recovery", is_64bit ? "64" : "32", live);
+
+    return true;
+  }
+
+  return false;
+}
+
 static void soft_reboot_nudge_callback(void) {
   uint64_t expirations = 0;
   if (soft_reboot_nudge_fd >= 0) {
@@ -887,13 +914,7 @@ void rezygiskd_listener_callback() {
                  never re-injected and every Zygisk module dies. Adopt the live
                  zygote pid here so the restart-recovery path stays armed even
                  when we auto-detach for stealth. */
-        if (status->zygote_pid <= 0) {
-          pid_t live_zygote = find_init_child_by_cmdline(injected_is_64 ? "zygote64" : "zygote");
-          if (live_zygote > 0) {
-            watch_zygote_pid(status, live_zygote, injected_is_64);
-            LOGI("Adopted live Zygote%s pid %d for soft-reboot recovery after daemon-reported injection", injected_is_64 ? "64" : "32", live_zygote);
-          }
-        }
+        ensure_watching_live_zygote(status, injected_is_64);
 
         update_status(NULL);
         maybe_auto_detach_init();
@@ -1550,6 +1571,15 @@ static void maybe_auto_detach_init(void) {
                       (status64.zygote_injected || status32.zygote_injected);
   if (!all_injected) return;
 
+  /* FIX: never detach while an "injected" zygote is not a live process we are
+           watching. Without the watch, handle_zygote_exit cannot re-seize init
+           on the next zygote restart, so the restarted zygote would never be
+           injected. Adopt the live zygote here (covers hot reload, where the
+           injection state comes from the previous monitor and no injected
+           message arrives), and keep tracing init if there is none. */
+  if (status64.zygote_injected && !ensure_watching_live_zygote(&status64, true)) return;
+  if (status32.zygote_injected && !ensure_watching_live_zygote(&status32, false)) return;
+
   /* Only defer while a zygote_next process is actually alive and its mount
      cleanup is still pending. Merely having /system/bin/zygote_next on disk
      (and the clean toggle set) used to block auto-detach forever, because
@@ -1758,6 +1788,20 @@ static bool update_status(const char *message) {
         fprintf(json, "    \"32\": %d\n", status32.zygote_injected);
       }
       fprintf(json, "  },\n");
+
+      /* INFO: The pid each injected zygote had. A restarted monitor only trusts
+               the previous injection state for a zygote that is still the same
+               process (see load_previous_zygote_state). */
+      fprintf(json, "  \"zygote_pid\": {\n");
+      if (status64.supported) {
+        fprintf(json, "    \"64\": %d", status64.zygote_injected ? (int)status64.zygote_pid : -1);
+        if (status32.supported) fprintf(json, ",\n");
+        else fprintf(json, "\n");
+      }
+      if (status32.supported) {
+        fprintf(json, "    \"32\": %d\n", status32.zygote_injected ? (int)status32.zygote_pid : -1);
+      }
+      fprintf(json, "  },\n");
     }
 
     fprintf(json, "  \"zygote_next\": {\n");
@@ -1822,6 +1866,27 @@ static void load_previous_zygote_state(void) {
 
   content[len] = '\0';
 
+  /* INFO: Parse "zygote_pid" first: the "zygote" parse below cuts the string. */
+  long prev_pid64 = 0, prev_pid32 = 0;
+  bool have_prev_pids = false;
+  char *zygote_pid = strstr(content, "\"zygote_pid\"");
+  if (zygote_pid != NULL) {
+    char *end = strchr(zygote_pid, '}');
+    if (end != NULL) {
+      char saved = *end;
+      *end = '\0';
+      have_prev_pids = true;
+
+      const char *p64 = strstr(zygote_pid, "\"64\"");
+      if (p64 != NULL && (p64 = strchr(p64, ':')) != NULL) prev_pid64 = strtol(p64 + 1, NULL, 10);
+
+      const char *p32 = strstr(zygote_pid, "\"32\"");
+      if (p32 != NULL && (p32 = strchr(p32, ':')) != NULL) prev_pid32 = strtol(p32 + 1, NULL, 10);
+
+      *end = saved;
+    }
+  }
+
   char *zygote = strstr(content, "\"zygote\"");
   if (zygote != NULL) {
     char *end = strchr(zygote, '}');
@@ -1843,6 +1908,29 @@ static void load_previous_zygote_state(void) {
   }
 
   free(content);
+
+  /* FIX: the previous monitor's "injected" flag is only true for the zygote it
+           injected. If zygote restarted since (soft reboot the old monitor
+           missed), the live zygote is a different, uninjected process. Trusting
+           the stale flag made a fresh monitor auto-detach from init at once, so
+           the live zygote stayed uninjected and the next restart was missed too.
+           Only keep the flag when the recorded pid is still the live zygote.
+           A state file from an older build has no pids: keep the old behaviour
+           for it (the pid is recorded from now on). */
+  if (have_prev_pids) {
+    pid_t live64 = find_init_child_by_cmdline("zygote64");
+    pid_t live32 = find_init_child_by_cmdline("zygote");
+
+    if (status64.zygote_injected && (prev_pid64 <= 0 || live64 != (pid_t)prev_pid64)) {
+      LOGW("Previous Zygote64 injection is stale (recorded pid %ld, live pid %d), not trusting it", prev_pid64, live64);
+      status64.zygote_injected = false;
+    }
+
+    if (status32.zygote_injected && (prev_pid32 <= 0 || live32 != (pid_t)prev_pid32)) {
+      LOGW("Previous Zygote32 injection is stale (recorded pid %ld, live pid %d), not trusting it", prev_pid32, live32);
+      status32.zygote_injected = false;
+    }
+  }
 }
 
 static bool prepare_environment() {
