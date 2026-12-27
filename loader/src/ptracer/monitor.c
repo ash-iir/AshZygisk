@@ -872,8 +872,28 @@ void rezygiskd_listener_callback() {
       case ZYGOTE32_INJECTED: {
         LOGI("Received Zygote%s injected command", msg->cmd == ZYGOTE64_INJECTED ? "64" : "32");
 
-        struct rezygiskd_status *status = msg->cmd == ZYGOTE64_INJECTED ? &status64 : &status32;
+        bool injected_is_64 = msg->cmd == ZYGOTE64_INJECTED;
+        struct rezygiskd_status *status = injected_is_64 ? &status64 : &status32;
         status->zygote_injected = true;
+
+        /* FIX: a daemon-reported injection is not always driven by this
+                 monitor's own exec-inject path (which calls watch_zygote_pid).
+                 After a hot reload the daemon reconnects to an already running,
+                 previously injected zygote and sends this message, but
+                 status->zygote_pid is still unset, so nothing watches that
+                 zygote. maybe_auto_detach_init() then detaches init, and on the
+                 next soft reboot handle_zygote_exit never fires (no pidfd/poll
+                 watch) -> init is never re-seized -> the restarted zygote is
+                 never re-injected and every Zygisk module dies. Adopt the live
+                 zygote pid here so the restart-recovery path stays armed even
+                 when we auto-detach for stealth. */
+        if (status->zygote_pid <= 0) {
+          pid_t live_zygote = find_init_child_by_cmdline(injected_is_64 ? "zygote64" : "zygote");
+          if (live_zygote > 0) {
+            watch_zygote_pid(status, live_zygote, injected_is_64);
+            LOGI("Adopted live Zygote%s pid %d for soft-reboot recovery after daemon-reported injection", injected_is_64 ? "64" : "32", live_zygote);
+          }
+        }
 
         update_status(NULL);
         maybe_auto_detach_init();
