@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (687-b5d45ef-release)
+
+- monitor: pass pending signals on when detaching a child, and name unknown children in the log
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-686-671cb3e...v1.0.0-687-b5d45ef
+
+
 ## v1.0.0 (686-671cb3e-release)
 
 - monitor: detach init at its first stop while stopping, so a busy init cannot keep it traced
