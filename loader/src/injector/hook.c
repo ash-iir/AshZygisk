@@ -412,7 +412,18 @@ static void stash_art_page(uintptr_t addr) {
   jni_hook_list = tmp_jni_hook_list;
 
   /* INFO: Reserve in the highest free address below the stack (past stack_guard_gap)
-             so moving the backup VMA back never leaves a VMA gap. */
+             so moving the backup VMA back never leaves a VMA gap.
+     FIX(F5): probe the hint once with MAP_FIXED_NOREPLACE (Linux 4.17+, every
+     Android 10+ GKI) instead of the old one-page-at-a-time munmap walk, which could
+     take thousands of syscalls. Older kernels ignore the flag and return a
+     non-hint address, which we detect and discard. If the hinted reservation is
+     not available -- including RLIMIT_STACK unlimited -- fall back to any page the
+     kernel gives us rather than failing the stash and leaving the boot-image page
+     dirtied (the no-VMA-gap placement is a stealth nicety, not a correctness
+     requirement). */
+#ifndef MAP_FIXED_NOREPLACE
+#define MAP_FIXED_NOREPLACE 0x100000
+#endif
   void *backup = MAP_FAILED;
   struct rlimit stack_limit;
   if (getrlimit(RLIMIT_STACK, &stack_limit) == 0 && stack_limit.rlim_cur != RLIM_INFINITY) {
@@ -420,23 +431,19 @@ static void stash_art_page(uintptr_t addr) {
     uintptr_t offset = (uintptr_t)stack_limit.rlim_cur + pagesize * 257;
 
     uintptr_t hint = sp_page > offset ? sp_page - offset : 0;
-    uintptr_t lowest = 0;
-    while (hint > lowest) {
-      void *base = mmap((void *)hint, pagesize, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-      if (base == MAP_FAILED) break;
-
-      if ((uintptr_t)base == hint) {
-        backup = base;
-
-        break;
+    if (hint) {
+      void *base = mmap((void *)hint, pagesize, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+      if (base != MAP_FAILED) {
+        if ((uintptr_t)base == hint) backup = base;
+        else munmap(base, pagesize);
       }
-
-      if (!lowest) lowest = (uintptr_t)base;
-      munmap(base, pagesize);
-
-      if (hint < pagesize) break;
-      hint -= pagesize;
     }
+  }
+
+  if (backup == MAP_FAILED) {
+    /* FIX(F5): no hinted page available; take whatever the kernel gives so the
+       boot-image page is still stashed clean. */
+    backup = mmap(NULL, pagesize, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
   }
 
   if (backup == MAP_FAILED) {
