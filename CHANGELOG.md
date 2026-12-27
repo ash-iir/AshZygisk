@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (639-572cebe-release)
+
+- fix(monitor): report an already running zygote_next after restart
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-636-332904a...v1.0.0-639-572cebe
+
+
 ## v1.0.0 (636-332904a-release)
 
 - fix(webui): escape module names and map them by id on the modules page
