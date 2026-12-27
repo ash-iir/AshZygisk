@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (641-7d4252f-release)
+
+- webui: remove the Duck Detector cleaner button from the home page
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-639-572cebe...v1.0.0-641-7d4252f
+
+
 ## v1.0.0 (639-572cebe-release)
 
 - fix(monitor): report an already running zygote_next after restart
