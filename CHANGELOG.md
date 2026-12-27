@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.0 (680-f18837d-release)
+
+- injector: keep libzygisk mapped when the early property_get unhook failed
+- zygiskd-rs: start the Rust daemon port with the wire protocol and tests
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-675-e40a3fb...v1.0.0-680-f18837d
+
+
 ## v1.0.0 (675-e40a3fb-release)
 
 - zygiskd: fix sign conversion in the kernel umount restore handler
