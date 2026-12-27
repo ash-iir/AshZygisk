@@ -250,9 +250,7 @@ const DUCK_CLEAN_SCRIPT = [
   'pid=$(pidof -s init 2>/dev/null); [ -z "$pid" ] && pid=1; echo "init=$pid"',
   '# 3) Wipe known temp-root / detection artifacts left in /data/local/tmp',
   'rmv=0; for f in ksud ksu kernelsu KernelSU magisk magisk64 magisk32 magiskinit magiskpolicy .magisk busybox apd apatch APatch su suinit bindhosts .installed .overlay.d; do if [ -e "/data/local/tmp/$f" ]; then rm -rf "/data/local/tmp/$f" 2>/dev/null && rmv=$((rmv+1)); fi; done; echo "tmp_removed=$rmv"',
-  '# 4) Drop stale stager scripts in /data/local/tmp (not whole dir)',
-  'for f in /data/local/tmp/*.sh /data/local/tmp/*.zip; do [ -e "$f" ] && rm -f "$f" 2>/dev/null; done',
-  '# 5) Nudge the daemon to rebuild a clean mount namespace for new app launches',
+  '# 4) Nudge the daemon to rebuild a clean mount namespace for new app launches',
   '[ -p /data/adb/rezygisk/ctl ] && echo reclean > /data/adb/rezygisk/ctl 2>/dev/null',
   'echo "DUCK_CLEAN_DONE"'
 ].join('\n')
