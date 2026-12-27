@@ -99,13 +99,11 @@ extract "$ZIPFILE" 'service.sh'      "$MODPATH"
 extract "$ZIPFILE" 'uninstall.sh'    "$MODPATH"
 extract "$ZIPFILE" 'rezygisk.sh'     "$MODPATH"
 extract "$ZIPFILE" 'hot-install.sh'  "$MODPATH"
-extract "$ZIPFILE" 'rezygisk.sh' "/data/adb/service.d/"
 
 cp "$MODPATH/module.prop" "$MODPATH/module.prop.bak"
 
 chmod +x "$MODPATH/uninstall.sh"
 chmod +x "$MODPATH/hot-install.sh"
-chmod +x "/data/adb/service.d/rezygisk.sh"
 
 mv "$TMPDIR/sepolicy.rule" "$MODPATH"
 
@@ -113,7 +111,18 @@ mkdir "$MODPATH/bin"
 mkdir "$MODPATH/webroot"
 
 ui_print "- Extracting webroot"
-unzip -o "$ZIPFILE" "webroot/*" -x "*.sha256" -d "$MODPATH"
+unzip -o "$ZIPFILE" "webroot/*" -x "*.sha256" -d "$MODPATH" >&2
+unzip -o "$ZIPFILE" "webroot/*.sha256" -d "$TMPDIR_FOR_VERIFY" >&2
+# INFO: Verify every WebUI file against its hash, like the other module files.
+WEBROOT_BAD=$(cd "$MODPATH" && find webroot -type f | while IFS= read -r f; do
+  h="$TMPDIR_FOR_VERIFY/$f.sha256"
+  if [ ! -f "$h" ] || ! (echo "$(cat "$h")  $f" | sha256sum -c -s -); then
+    echo "$f"
+    break
+  fi
+done)
+[ -n "$WEBROOT_BAD" ] && abort_verify "Failed to verify $WEBROOT_BAD"
+ui_print "- Verified webroot"
 
 # INFO: Utilize the one with the biggest output, as some devices with Tango have the full list
 #         in ro.product.cpu.abilist but others only have a subset there, and the full list in
@@ -211,6 +220,11 @@ if [ "$HUAWEI_MAPLE_ENABLED" == "1" ]; then
   ui_print "- Add ro.maple.enable=0"
   echo "ro.maple.enable=0" >>"$MODPATH/system.prop"
 fi
+
+# INFO: Install the boot-time helper only now, after every step that can abort,
+#         so a failed install does not leave a global service.d script behind.
+extract "$ZIPFILE" 'rezygisk.sh' "/data/adb/service.d/"
+chmod +x "/data/adb/service.d/rezygisk.sh"
 
 # INFO: Stealth is on by default. Enable the stealth toggles once, on the first
 #         install only, so a user who later turns one off keeps that choice
