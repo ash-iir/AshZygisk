@@ -1738,7 +1738,12 @@ static void hook_unloader(void) {
   /* FIX(injector-audit F3): property_get stays hooked when its unhook fails, so
        this runs again on every later call. Do the work only once. */
   static bool done = false;
-  if (done) return;
+  if (done) {
+    /* INFO: Keep the old behaviour of retrying a failed module load on a later call. */
+    if (!zygisk_modules && !load_modules_only()) LOGE("Failed to load modules in hook_unloader");
+
+    return;
+  }
 
   if (!plti_add_lib(&plti_ctx, "libart.so")) {
     LOGE("Failed to add libart.so to PLTI");
