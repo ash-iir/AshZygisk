@@ -18,6 +18,14 @@
 #include "misc.h"
 #include "utils.h"
 
+/* Bionic's <sys/ptrace.h> does not always expose these (Linux 5.3+). */
+#ifndef PTRACE_EVENTMSG_SYSCALL_ENTRY
+#define PTRACE_EVENTMSG_SYSCALL_ENTRY 1
+#endif
+#ifndef PTRACE_EVENTMSG_SYSCALL_EXIT
+#define PTRACE_EVENTMSG_SYSCALL_EXIT 2
+#endif
+
 #include "remote_csoloader.h"
 
 bool inject_on_main(int pid, const char *lib_path, uintptr_t libc_init_target, uintptr_t libc_init_got_slot, bool is_tango) {
@@ -71,7 +79,22 @@ bool inject_on_main(int pid, const char *lib_path, uintptr_t libc_init_target, u
     ptrace_msg = 0;
   }
 
-  LOGD("ptrace message: %lu", ptrace_msg);
+  /* FIX(F6): on Linux 5.3+ a syscall-entry/exit stop sets ptrace_message to
+       PTRACE_EVENTMSG_SYSCALL_ENTRY(1) / _EXIT(2), and wait_linker_ready() drove
+       the tracee through many such stops right before this signal-delivery stop.
+       So a value of 1 or 2 here is the tracer's OWN recent syscall stop, not a
+       pre-existing stale message an app would observe; installing the detectable
+       seccomp filter for it is the exact needless case the probe tries to avoid.
+       A genuine stale message from the #191/#171 leak carries a fork/exit value,
+       never the 1/2 syscall markers (which only exist on 5.3+, where a stop
+       already resets the field). So treat only a non-syscall-marker value as a
+       real leak. A leaked 1/2 reveals no tracer, so skipping the filter is safe
+       in that direction too. */
+  bool stale_ptrace_msg = (ptrace_msg != 0 &&
+                           ptrace_msg != PTRACE_EVENTMSG_SYSCALL_ENTRY &&
+                           ptrace_msg != PTRACE_EVENTMSG_SYSCALL_EXIT);
+
+  LOGD("ptrace message: %lu (stale leak: %s)", ptrace_msg, stale_ptrace_msg ? "yes" : "no");
 
   struct user_regs_struct regs = { 0 };
   if (!get_regs(pid, &regs)) {
@@ -170,7 +193,7 @@ bool inject_on_main(int pid, const char *lib_path, uintptr_t libc_init_target, u
   }
 
   /* INFO: bit 2 = stale ptrace_message, ask the injector to clear it. */
-  long entry_flags = (is_tango ? 1L : 0L) | (use_anon_mem ? 2L : 0L) | (ptrace_msg != 0 ? 4L : 0L);
+  long entry_flags = (is_tango ? 1L : 0L) | (use_anon_mem ? 2L : 0L) | (stale_ptrace_msg ? 4L : 0L);
   long args[4] = {
     (long)remote_base,
     (long)remote_size,
