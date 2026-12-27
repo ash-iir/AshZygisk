@@ -1807,6 +1807,15 @@ static bool prepare_environment() {
 
   fclose(orig_prop);
 
+  /* INFO: module.prop may already carry a status prefix (e.g. on reload after an
+             update). Drop leading "[...] " groups so prefixes never stack up. */
+  while (post_section[0] == '[') {
+    char *end = strstr(post_section, "] ");
+    if (!end) break;
+
+    memmove(post_section, end + 2, strlen(end + 2) + 1);
+  }
+
   load_previous_zygote_state();
 
   return true;
