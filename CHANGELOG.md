@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (699-f090a61-release)
+
+- fix(injector): F4 skip ART page stash when the page is shared/memfd-backed
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-696-5ac26ac...v1.0.0-699-f090a61
+
+
 ## v1.0.0 (696-5ac26ac-release)
 
 - fix(zygiskd): #9 drop the unused Mounted namespace cache on UpdateMountNamespace
