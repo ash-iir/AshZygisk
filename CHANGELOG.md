@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (645-986b004-release)
+
+- module: enable stealth toggles by default on first install
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-643-a71c83a...v1.0.0-645-986b004
+
+
 ## v1.0.0 (643-a71c83a-release)
 
 - ptracer: keep soft-reboot recovery armed after a daemon-reported injection
