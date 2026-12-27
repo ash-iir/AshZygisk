@@ -51,7 +51,18 @@ After flashing, check the installation logs to ensure there are no errors, and i
 
 ### 3. Verify the installation
 
-After rebooting, you can verify if ReZygisk is working properly by checking the module description in the `Modules` section of your root manager. The description should indicate that the necessary daemons are running. For example, if your environment supports both 64-bit and 32-bit, it should look similar to this: `[Monitor: ✅, ReZygisk 64-bit: ✅, ReZygisk 32-bit: ✅] Standalone implementation of Zygisk.`
+After rebooting, you can verify if ReZygisk is working properly by checking the module description in the `Modules` section of your root manager. The description should indicate that the necessary daemons are running. For example, if your environment supports both 64-bit and 32-bit, it should look similar to this: `[Monitor: ✅, ReZygisk 64-bit: ✅, ReZygisk 32-bit: ✅] Standalone implementation of Zygisk.` With stealth on, the monitor shows `✅(detached)`.
+
+## Stealth
+
+Stealth is on by default. On the first install ReZygisk turns on these options, and your later choices are kept across updates:
+
+- `/data/adb/rezygisk_auto_detach_init` — stop tracing `init` once every zygote is injected. Modules keep loading after a soft reboot.
+- `/data/adb/rezygisk_anon_mem` — load from anonymous memory.
+- `/data/adb/rezygisk_clean_app_mns` — give apps a clean mount namespace.
+- `/data/adb/rezygisk_clean_zygote_next` — clean the mount view of `zygote_next`.
+
+Delete a file to turn that option off. The WebUI home page shows the live state of each one. No module can promise a clean result in every detector; root-manager artifacts are outside ReZygisk's control.
 
 ## Translation
 
