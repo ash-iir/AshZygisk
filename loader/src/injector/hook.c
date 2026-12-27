@@ -549,7 +549,14 @@ static void hook_jni_methods(JNIEnv *env, const char *clz, JNINativeMethod *meth
     return;
   }
 
-  (*env)->RegisterNatives(env, clazz, hooks, (jint)hooks_count);
+  if ((*env)->RegisterNatives(env, clazz, hooks, (jint)hooks_count) != JNI_OK) {
+    /* INFO: Never leave an exception pending in zygote. Methods registered before the
+               failing one stay hooked, so their original pointers must stay intact. */
+    (*env)->ExceptionClear(env);
+
+    LOGE("Failed to register native hooks for %s", clz);
+  }
+
   (*env)->DeleteLocalRef(env, clazz);
 }
 
