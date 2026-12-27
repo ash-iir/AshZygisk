@@ -47,6 +47,25 @@ bool inject_on_main(int pid, const char *lib_path, uintptr_t libc_init_target, u
     return false;
   }
 
+  /* INFO: Linux had a bug where in some paths ptrace_message would not be cleared (#191, #171).
+             For Linux 5.3+, it can be fixed with a stop + resume. However, older kernels require
+             a seccomp filter to be fixed.
+            
+            However, a seccomp filter can be detected because there's a hardcoded limit for how
+              many can be set. So, despite being only made when it cannot be analyzed in /proc/self/status,
+              an app can count how many it needs to create to reach the limit to know how many were installed.
+              
+            So, to not set the filter needlessly, we can just check if the stale message is there, so it does not
+              depend on checking versions, since old kernels may have the backported fix. */
+  unsigned long ptrace_msg = 0;
+  if (ptrace(PTRACE_GETEVENTMSG, pid, 0, &ptrace_msg) == -1) {
+    PLOGE("Failed to get ptrace message");
+
+    return false;
+  }
+
+  LOGD("ptrace message: %lu", ptrace_msg);
+
   struct user_regs_struct regs = { 0 };
   if (!get_regs(pid, &regs)) {
     LOGE("Failed to get regs after GOT break");
@@ -131,7 +150,8 @@ bool inject_on_main(int pid, const char *lib_path, uintptr_t libc_init_target, u
     regs.REG_SP = (long)remote_self_path;
   }
 
-  long entry_flags = (is_tango ? 1L : 0L) | (use_anon_mem ? 2L : 0L);
+  /* INFO: bit 2 = stale ptrace_message, ask the injector to clear it. */
+  long entry_flags = (is_tango ? 1L : 0L) | (use_anon_mem ? 2L : 0L) | (ptrace_msg != 0 ? 4L : 0L);
   long args[4] = {
     (long)remote_base,
     (long)remote_size,

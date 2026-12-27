@@ -40,7 +40,7 @@ static bool seccomp_filters_visible(void) {
 void perform_ptrace_message_clear(void) {
   /* INFO: Since kernel 5.10, Seccomp filters are visible, making hiding via seccomp event unusable */
   if (seccomp_filters_visible()) {
-    LOGD("Seccomp filters are visible, skipping using hiding via seccomp event");
+    LOGW("Seccomp filters are visible, cannot clear stale ptrace_message");
 
     return;
   }
@@ -53,6 +53,8 @@ void perform_ptrace_message_clear(void) {
     return;
   }
 
+  /* INFO: Randomize args so that userspace apps can't trigger it to
+             detect ReZygisk (even more easily). */
   uint32_t args[4] = { 0 };
   if (TEMP_FAILURE_RETRY(read(rnd_fd, &args, sizeof(args))) != (ssize_t)sizeof(args)) {
     PLOGE("read /dev/urandom");
@@ -95,10 +97,9 @@ void perform_ptrace_message_clear(void) {
   };
 
   struct sock_fprog prog = {
-    .len = (unsigned short)(sizeof(filter)/sizeof(filter[0])),
+    .len = (unsigned short)(sizeof(filter) / sizeof(filter[0])),
     .filter = filter,
   };
-
   if (prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &prog)) {
     PLOGE("prctl(SECCOMP)");
 
