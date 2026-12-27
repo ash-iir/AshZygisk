@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (622-adeb8d2-release)
+
+- fix(zygiskd): keep serving after transient accept errors and stalled peers
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-619-1c02d59...v1.0.0-622-adeb8d2
+
+
 ## v1.0.0 (619-1c02d59-release)
 
 - fix(loader): remove temporary mount namespace debug logging
