@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (658-5ca67bb-release)
+
+- ptracer: harden GOT slot lookup, return address and remote call status
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-655-1429618...v1.0.0-658-5ca67bb
+
+
 ## v1.0.0 (655-1429618-release)
 
 - webui: fix the empty language card and duplicate click handlers
