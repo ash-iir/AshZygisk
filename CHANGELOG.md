@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (652-2a850a4-release)
+
+- webui: show the 64-bit zygote card when it is not injected
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-650-b0d5b58...v1.0.0-652-2a850a4
+
+
 ## v1.0.0 (650-b0d5b58-release)
 
 - ptracer: inject a zygote that was already running when the monitor started
