@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (686-671cb3e-release)
+
+- monitor: detach init at its first stop while stopping, so a busy init cannot keep it traced
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-684-6877fd0...v1.0.0-686-671cb3e
+
+
 ## v1.0.0 (684-6877fd0-release)
 
 - injector: report entry status to the tracer and log a failed init
