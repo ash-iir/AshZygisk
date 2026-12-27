@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (619-1c02d59-release)
+
+- fix(loader): remove temporary mount namespace debug logging
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-618-74bda70...v1.0.0-619-1c02d59
+
+
 ## v1.0.0 (618-74bda70-release)
 
 - fix(zygiskd): validate process names before Magisk denylist query
