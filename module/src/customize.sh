@@ -212,6 +212,18 @@ if [ "$HUAWEI_MAPLE_ENABLED" == "1" ]; then
   echo "ro.maple.enable=0" >>"$MODPATH/system.prop"
 fi
 
+# INFO: Stealth is on by default. Enable the stealth toggles once, on the first
+#         install only, so a user who later turns one off keeps that choice
+#         across updates. The marker records that defaults were applied.
+STEALTH_DEFAULTS_MARKER="/data/adb/rezygisk_stealth_defaults"
+if [ ! -f "$STEALTH_DEFAULTS_MARKER" ]; then
+  ui_print "- Enabling stealth defaults"
+  for toggle in rezygisk_auto_detach_init rezygisk_anon_mem rezygisk_clean_app_mns rezygisk_clean_zygote_next; do
+    touch "/data/adb/$toggle" 2>/dev/null
+  done
+  touch "$STEALTH_DEFAULTS_MARKER" 2>/dev/null
+fi
+
 # INFO: KernelSU can swap an updated module in place and run a script without a reboot.
 #         Use it so ReZygisk updates reload the daemon instead of asking for a reboot.
 if [ "$KSU" ] && [ "$KSU_HAS_HOT_INSTALL" = "true" ] && \

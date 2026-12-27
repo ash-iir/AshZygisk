@@ -9,7 +9,8 @@ rm -rf "$TMP_PATH"
 rm -f /data/adb/rezygisk_anon_mem \
       /data/adb/rezygisk_auto_detach_init \
       /data/adb/rezygisk_clean_app_mns \
-      /data/adb/rezygisk_clean_zygote_next
+      /data/adb/rezygisk_clean_zygote_next \
+      /data/adb/rezygisk_stealth_defaults
 
 rm -f /data/adb/service.d/rezygisk.sh
 
