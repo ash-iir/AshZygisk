@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0.0 (675-e40a3fb-release)
+
+- zygiskd: fix sign conversion in the kernel umount restore handler
+- webui: translate the stealth settings, status labels and toasts; fall back to English per key
+- hot install: stop writing monitor output to the install log
+- installer: verify WebUI files and add the boot script only after all checks pass
+- zygiskd: restore KernelSU kernel umount when the daemon crashes or is killed
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-668-b3e94b6...v1.0.0-675-e40a3fb
+
+
 ## v1.0.0 (668-b3e94b6-release)
 
 - monitor: close inherited fds in the zygote_next helper and bound its wait
