@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.0 (696-5ac26ac-release)
+
+- fix(zygiskd): #9 drop the unused Mounted namespace cache on UpdateMountNamespace
+- fix(loader): F9 retry waitpid on EINTR when reaping the mnt-ns helper
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-694-f2b2eec...v1.0.0-696-5ac26ac
+
+
 ## v1.0.0 (694-f2b2eec-release)
 
 - fix(zygiskd): #8 keep storage/vold mounts shared when privatizing peer-group tail
