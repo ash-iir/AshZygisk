@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (653-22d8b74-release)
+
+- injector: drop removed jni_hook_list_add call from the generator
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-652-2a850a4...v1.0.0-653-22d8b74
+
+
 ## v1.0.0 (652-2a850a4-release)
 
 - webui: show the 64-bit zygote card when it is not injected
