@@ -62,7 +62,11 @@ Stealth is on by default. On the first install ReZygisk turns on these options, 
 - `/data/adb/rezygisk_clean_app_mns` — give apps a clean mount namespace.
 - `/data/adb/rezygisk_clean_zygote_next` — clean the mount view of `zygote_next`.
 
-Delete a file to turn that option off. The WebUI home page shows the live state of each one. No module can promise a clean result in every detector; root-manager artifacts are outside ReZygisk's control.
+Delete a file to turn that option off. The WebUI home page shows the live state of each one.
+
+### Modules after a soft reboot
+
+If ReZygisk's monitor starts while a zygote it did not inject is already running, it restarts that zygote once, a few seconds after starting, so modules load again in new apps. This is a quick soft restart of the Android UI. To turn it off, create `/data/adb/rezygisk_no_self_heal`; modules then come back on the next reboot. No module can promise a clean result in every detector; root-manager artifacts are outside ReZygisk's control.
 
 ## Translation
 
