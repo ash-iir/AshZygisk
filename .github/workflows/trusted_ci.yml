@@ -6,8 +6,6 @@ on:
     paths-ignore:
       - "update.json"
       - "CHANGELOG.md"
-      - "zygiskd-rs/**"
-      - ".github/workflows/rust.yml"
 
 permissions:
   contents: write
