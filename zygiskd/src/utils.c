@@ -774,13 +774,18 @@ static bool umount_root(struct root_impl impl) {
     targets_to_unmount[num_targets - 1] = mount.target;
   }
 
-  bool all_unmounted = true;
+  /* FIX(zygiskd-audit #4): best-effort. A single mount that cannot be detached
+           must not discard the whole clean namespace - that fails open and leaves
+           the app with every root mount visible, which is worse than a couple of
+           leftover mounts. Unmount what we can and report success as long as we
+           got a mount list to work from. */
+  size_t failed = 0;
   for (size_t i = num_targets; i > 0; i--) {
     const char *target = targets_to_unmount[i - 1];
     if (umount2(target, MNT_DETACH) == -1) {
-      LOGE("[%s] Failed to unmount %s: %s", source_name, target, strerror(errno));
+      LOGW("[%s] Failed to unmount %s: %s", source_name, target, strerror(errno));
 
-      all_unmounted = false;
+      failed++;
 
       continue;
     }
@@ -788,11 +793,13 @@ static bool umount_root(struct root_impl impl) {
     LOGI("[%s] Unmounted %s", source_name, target);
   }
 
+  if (failed > 0) LOGW("[%s] %zu of %zu root mounts could not be unmounted; keeping the rest hidden", source_name, failed, num_targets);
+
   free(targets_to_unmount);
 
   free_mounts(&mounts);
 
-  return all_unmounted;
+  return true;
 }
 
 /* Some detectors estimate the number of peer groups as `max_id - count`.
