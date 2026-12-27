@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (659-cd40758-release)
+
+- ptracer: restore zygote state on every injection failure path
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-658-5ca67bb...v1.0.0-659-cd40758
+
+
 ## v1.0.0 (658-5ca67bb-release)
 
 - ptracer: harden GOT slot lookup, return address and remote call status
