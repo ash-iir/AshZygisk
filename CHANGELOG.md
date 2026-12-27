@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0 (650-b0d5b58-release)
+
+- ptracer: inject a zygote that was already running when the monitor started
+
+**Full Changelog**: https://github.com/ash-iir/ReZygisk/compare/v1.0.0-648-3883f23...v1.0.0-650-b0d5b58
+
+
 ## v1.0.0 (648-3883f23-release)
 
 - ptracer: do not trust a stale injected state after zygote restarts
