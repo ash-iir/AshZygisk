@@ -635,13 +635,22 @@ export function setLanguage(langId) {
   loadNavbar()
 })()
 
-/* INFO: Global error handling to catch any unhandled errors and log them to a file for debugging purposes. */
+/* INFO: Global error handling to catch any unhandled errors and log them to a file for debugging purposes.
+           The text is passed base64-encoded so nothing in it is interpreted by the shell. */
+function logErrorToFile(text) {
+  const bytes = new TextEncoder().encode(String(text).slice(0, 8192) + '\n\n')
+  let binary = ''
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte) })
+
+  exec(`printf '%s' '${btoa(binary)}' | base64 -d >> /data/adb/rezygisk/webui_error.log`)
+}
+
 window.addEventListener('error', function (event) {
   toast('An error occurred. See log file.')
 
   console.error('Unhandled error:', event.error)
 
-  exec(`echo "Error: ${event.message}\n\n${event.error.stack}" > /data/adb/rezygisk/webui_error.log`)
+  logErrorToFile(`Error: ${event.message}\n\n${event.error?.stack ?? ''}`)
 })
 
 window.addEventListener('unhandledrejection', function (event) {
@@ -649,7 +658,7 @@ window.addEventListener('unhandledrejection', function (event) {
 
   console.error('Unhandled promise rejection:', event.reason)
 
-  exec(`echo "Error (Unhandled Rejection): ${event.reason}\n\n${event.reason.stack}" > /data/adb/rezygisk/webui_error.log`)
+  logErrorToFile(`Error (Unhandled Rejection): ${String(event.reason?.stack ?? event.reason)}`)
 })
 
 window.addEventListener('popstate', async () => {
