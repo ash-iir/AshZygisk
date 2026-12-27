@@ -92,7 +92,7 @@ jobs:
           fi
 
           git log --no-merges --format='- %s' "$RANGE" -n 50 \
-            | grep -v -e '\[skip ci\]' -e '^- chore(updater)' > /tmp/notes.md || true
+            | grep -v -e '\[skip ci\]' -e '^- chore' -e '^- ci' -e '^- docs' > /tmp/notes.md || true
           [ -s /tmp/notes.md ] || echo "- Maintenance build." > /tmp/notes.md
           if [ -n "$PREV" ]; then
             printf '\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n' "$REPO" "$PREV" "$TAG" >> /tmp/notes.md
