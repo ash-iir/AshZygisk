@@ -65,6 +65,15 @@ static int soft_reboot_nudge_fd = -1;
 static int auto_detach_timer_fd = -1;
 static time_t zygote_next_defer_since = 0;
 static bool zygote_next_defer_logged = false;
+static int zygote_next_reap_fd = -1;
+static time_t zygote_next_reap_backoff_until = 0;
+
+static bool zygote_next_has_root_mounts(pid_t pid);
+static bool zygote_next_shares_init_ns(pid_t pid);
+static void adopt_running_zygote_next(void);
+static void zygote_next_reap_callback(void);
+static bool enter_and_unmount_zygote_next(pid_t pid);
+static bool unshare_stopped_zygote_next(pid_t pid);
 
 struct environment_information {
   char *root_impl;
@@ -211,6 +220,8 @@ static bool unmount_root_mounts_in_current_ns(void) {
   for (size_t i = count; i > 0; i--) {
     if (umount2(targets[i - 1], MNT_DETACH) == 0) {
       LOGI("zygote_next: unmounted %s", targets[i - 1]);
+    } else if (errno != ENOENT && errno != EINVAL) {
+      LOGW("zygote_next: umount %s failed: %s", targets[i - 1], strerror(errno));
     }
     free(targets[i - 1]);
   }
@@ -219,9 +230,7 @@ static bool unmount_root_mounts_in_current_ns(void) {
   return true;
 }
 
-static bool clean_zygote_next_mount_ns(pid_t pid) {
-  if (access(CLEAN_ZYGOTE_NEXT_TOGGLE, F_OK) != 0) return false;
-
+static bool unshare_stopped_zygote_next(pid_t pid) {
   char pid_str[16];
   snprintf(pid_str, sizeof(pid_str), "%d", pid);
 
@@ -238,20 +247,6 @@ static bool clean_zygote_next_mount_ns(pid_t pid) {
     return false;
   }
 
-  /* INFO: At PTRACE_EVENT_EXEC the tracee is still inside execve() before
-             syscall-exit-stop. Advance past execve's exit-stop so
-             remote_syscall() sees the injected syscall's entry/exit stops. */
-  if (ptrace(PTRACE_SYSCALL, pid, 0, 0) == -1) {
-    PLOGE("zygote_next: PTRACE_SYSCALL past execve for %d", pid);
-    return false;
-  }
-
-  int st = 0;
-  if (!wait_for_ptrace_syscall_stop(pid, &st)) {
-    LOGW("zygote_next: failed to reach execve syscall-exit-stop for %d", pid);
-    return false;
-  }
-
   struct user_regs_struct regs = { 0 };
   if (!get_regs(pid, &regs)) {
     LOGW("zygote_next: failed to get regs for %d", pid);
@@ -260,12 +255,15 @@ static bool clean_zygote_next_mount_ns(pid_t pid) {
 
   long args[1] = { CLONE_NEWNS };
   long ret = remote_syscall(pid, &regs, gadget, SYS_unshare, args, 1);
-
   if (ret != 0) {
     LOGW("zygote_next: remote unshare(CLONE_NEWNS) failed for %d: %ld", pid, ret);
     return false;
   }
 
+  return true;
+}
+
+static bool enter_and_unmount_zygote_next(pid_t pid) {
   pid_t helper = fork();
   if (helper == 0) {
     /* FIX(ptracer-audit F9): the helper does not exec, so it inherited the
@@ -281,6 +279,15 @@ static bool clean_zygote_next_mount_ns(pid_t pid) {
     int ns_fd = open(ns_path, O_RDONLY);
     if (ns_fd >= 0) {
       if (setns(ns_fd, CLONE_NEWNS) == 0) {
+        struct stat self_ns, init_ns;
+        /* INFO: Never unmount while this task is still in init's mount
+                   namespace. That would drop root-managed binds for the
+                   whole device, not just zygote_next. */
+        if (stat("/proc/self/ns/mnt", &self_ns) != 0 || stat("/proc/1/ns/mnt", &init_ns) != 0 ||
+            (self_ns.st_ino == init_ns.st_ino && self_ns.st_dev == init_ns.st_dev)) {
+          close(ns_fd);
+          _exit(2);
+        }
         /* INFO: Make root slave so unmounts never propagate back to init,
                    while still receiving future vold/system mounts. Do not
                    mark the system subtrees private: that strips the
@@ -333,6 +340,29 @@ static bool clean_zygote_next_mount_ns(pid_t pid) {
     LOGW("zygote_next: fork helper failed for %d: %s", pid, strerror(errno));
     return false;
   }
+}
+
+static bool clean_zygote_next_mount_ns(pid_t pid) {
+  if (access(CLEAN_ZYGOTE_NEXT_TOGGLE, F_OK) != 0) return false;
+
+  /* INFO: At PTRACE_EVENT_EXEC the tracee is still inside execve() before
+             syscall-exit-stop. Advance past execve's exit-stop so
+             remote_syscall() sees the injected syscall's entry/exit stops. */
+  if (ptrace(PTRACE_SYSCALL, pid, 0, 0) == -1) {
+    PLOGE("zygote_next: PTRACE_SYSCALL past execve for %d", pid);
+    return false;
+  }
+
+  int st = 0;
+  if (!wait_for_ptrace_syscall_stop(pid, &st)) {
+    LOGW("zygote_next: failed to reach execve syscall-exit-stop for %d", pid);
+    return false;
+  }
+
+  if (!unshare_stopped_zygote_next(pid)) return false;
+  if (zygote_next_shares_init_ns(pid)) return false;
+
+  return enter_and_unmount_zygote_next(pid);
 }
 
 struct rezygiskd_status {
@@ -497,6 +527,34 @@ static void ensure_auto_detach_timer(void) {
   LOGI("Registered 1s timerfd for init auto-detach toggle");
 }
 
+static void ensure_zygote_next_reap_timer(void) {
+  if (zygote_next_reap_fd >= 0) return;
+
+  int tfd = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
+  if (tfd == -1) {
+    PLOGE("timerfd_create for zygote_next reap");
+    return;
+  }
+
+  struct itimerspec its = {
+    .it_interval = { .tv_sec = 1, .tv_nsec = 0 },
+    .it_value = { .tv_sec = 1, .tv_nsec = 0 }
+  };
+  if (timerfd_settime(tfd, 0, &its, NULL) == -1) {
+    PLOGE("timerfd_settime for zygote_next reap");
+    close(tfd);
+    return;
+  }
+
+  if (!monitor_events_register_event(zygote_next_reap_callback, tfd, EPOLLIN)) {
+    close(tfd);
+    return;
+  }
+
+  zygote_next_reap_fd = tfd;
+  LOGI("Registered 1s timerfd for zygote_next mount cleanup");
+}
+
 static void unwatch_zygote_pid(struct rezygiskd_status *status) {
   if (status->zygote_pidfd >= 0) {
     if (monitor_epoll_fd >= 0) {
@@ -620,6 +678,16 @@ static pid_t find_init_child_by_cmdline(const char *target_name) {
   return found;
 }
 
+static bool zygote_next_shares_init_ns(pid_t pid) {
+  char path[64];
+  struct stat init_ns, zn_ns;
+
+  snprintf(path, sizeof(path), "/proc/%d/ns/mnt", pid);
+  if (stat("/proc/1/ns/mnt", &init_ns) != 0 || stat(path, &zn_ns) != 0) return true;
+
+  return init_ns.st_ino == zn_ns.st_ino && init_ns.st_dev == zn_ns.st_dev;
+}
+
 static bool zygote_next_has_root_mounts(pid_t pid) {
   char path[64];
   snprintf(path, sizeof(path), "/proc/%d/mountinfo", pid);
@@ -664,6 +732,71 @@ static void adopt_running_zygote_next(void) {
                         !zygote_next_has_root_mounts(pid);
 
   LOGI("zygote_next: adopted running pid %d (cleaned: %s)", pid, zygote_next_cleaned ? "yes" : "no");
+}
+
+/* INFO: Auto-detach drops init before zygote_next exists on Android 17, so the
+           exec-time cleaner never runs and the isolated view stays the shared
+           init namespace (Duck Detector: propagation=shared plus /adb/modules
+           roots). Re-check once a second. Unshare only while it still shares
+           init; afterwards just unmount late binds. Back off when attach fails
+           so a busy zygote_next is not stopped every tick. */
+static bool reap_zygote_next_once(void) {
+  if (access(CLEAN_ZYGOTE_NEXT_TOGGLE, F_OK) != 0) return false;
+
+  if (zygote_next_pid <= 0 || (kill(zygote_next_pid, 0) == -1 && errno == ESRCH)) {
+    zygote_next_pid = -1;
+    zygote_next_cleaned = false;
+    adopt_running_zygote_next();
+  }
+
+  pid_t pid = zygote_next_pid;
+  if (pid <= 0) return false;
+
+  bool shared = zygote_next_shares_init_ns(pid);
+  bool dirty = shared || zygote_next_has_root_mounts(pid);
+  if (!dirty) {
+    zygote_next_cleaned = true;
+    return true;
+  }
+
+  if (shared) {
+    if (ptrace(PTRACE_ATTACH, pid, 0, 0) == -1) {
+      LOGW("zygote_next: attach %d failed: %s", pid, strerror(errno));
+      return false;
+    }
+
+    int st = 0;
+    if (waitpid(pid, &st, __WALL) < 0) {
+      ptrace(PTRACE_DETACH, pid, 0, 0);
+      return false;
+    }
+
+    bool unshared = unshare_stopped_zygote_next(pid);
+    ptrace(PTRACE_DETACH, pid, 0, 0);
+    if (!unshared || zygote_next_shares_init_ns(pid)) return false;
+  }
+
+  if (!enter_and_unmount_zygote_next(pid)) return false;
+
+  zygote_next_cleaned = !zygote_next_has_root_mounts(pid);
+  return zygote_next_cleaned;
+}
+
+static void zygote_next_reap_callback(void) {
+  uint64_t expirations = 0;
+  if (zygote_next_reap_fd >= 0) {
+    while (read(zygote_next_reap_fd, &expirations, sizeof(expirations)) == (ssize_t)sizeof(expirations)) {}
+  }
+
+  time_t now = time(NULL);
+  if (zygote_next_reap_backoff_until != 0 && now < zygote_next_reap_backoff_until) return;
+
+  if (!reap_zygote_next_once()) {
+    if (access(CLEAN_ZYGOTE_NEXT_TOGGLE, F_OK) == 0) zygote_next_reap_backoff_until = now + 5;
+    return;
+  }
+
+  zygote_next_reap_backoff_until = 0;
 }
 
 /* INFO: Ensure a live pidfd/poll watch exists on the currently running zygote of
@@ -2236,6 +2369,7 @@ void init_monitor() {
   }
 
   ensure_auto_detach_timer();
+  ensure_zygote_next_reap_timer();
   schedule_startup_self_heal();
 
   monitor_events_loop();
@@ -2258,6 +2392,10 @@ void init_monitor() {
   if (auto_detach_timer_fd >= 0) {
     close(auto_detach_timer_fd);
     auto_detach_timer_fd = -1;
+  }
+  if (zygote_next_reap_fd >= 0) {
+    close(zygote_next_reap_fd);
+    zygote_next_reap_fd = -1;
   }
 
   if (status64.daemon_info) free(status64.daemon_info);

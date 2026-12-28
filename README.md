@@ -62,6 +62,8 @@ Stealth is on by default. On the first install ReZygisk turns on these options, 
 - `/data/adb/rezygisk_clean_app_mns` — give apps a clean mount namespace.
 - `/data/adb/rezygisk_clean_zygote_next` — clean the mount view of `zygote_next`.
 
+Release builds do not write logcat. With the zygote_next toggle on, cleanup runs again after boot so module binds that show up later (`/adb/modules/...`) are removed from that namespace too. A debug build still logs and will light up a logcat scan.
+
 Delete a file to turn that option off. The WebUI home page shows the live state of each one.
 
 ### Modules after a soft reboot

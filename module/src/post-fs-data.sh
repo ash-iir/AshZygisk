@@ -2,7 +2,14 @@
 
 set -e
 
+DEBUG=@DEBUG@
+
 MODDIR=${0%/*}
+
+# INFO: NyaZygisk's work directory is stat-able from an app and is not used here.
+#         Leaving it behind keeps the Zygisk detector red after switching modules.
+rm -rf /data/system/nyazygisk /data/adb/nyazygisk 2>/dev/null || true
+
 if [ "$ZYGISK_ENABLED" ] && [ "$(which magisk)" ]; then
   exit 0
 fi
@@ -14,7 +21,9 @@ if [ "$(which magisk)" ]; then
     if [ -d "$file" ] && [ -d "$file/zygisk" ] && ! [ -f "$file/disable" ]; then
       if [ -f "$file/post-fs-data.sh" ]; then
         cd "$file"
-        log -p i -t "zygisk-sh" "Manually trigger post-fs-data.sh for $file"
+        if [ "$DEBUG" = true ]; then
+          log -p i -t "zygisk-sh" "Manually trigger post-fs-data.sh for $file"
+        fi
 
         # INFO: Don't propagate errexit
         set +e

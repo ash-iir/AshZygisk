@@ -21,7 +21,9 @@ if [ "$(which magisk)" ]; then
     if [ -d "$file" ] && [ -d "$file/zygisk" ] && ! [ -f "$file/disable" ]; then
       if [ -f "$file/service.sh" ]; then
         cd "$file"
-        log -p i -t "zygisk-sh" "Manually trigger service.sh for $file"
+        if [ "$DEBUG" = true ]; then
+          log -p i -t "zygisk-sh" "Manually trigger service.sh for $file"
+        fi
 
         # INFO: Don't propagate errexit
         set +e

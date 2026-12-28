@@ -23,7 +23,15 @@
 #endif
 
 /* FIX: wrapped in do/while(0). As two bare statements, `if (x) LOGE(...);`
-        ran the printf half unconditionally (-Wmultistatement-macros). */
+        ran the printf half unconditionally (-Wmultistatement-macros).
+        Release (-DNDEBUG) must not touch logcat: those tags are readable
+        without READ_LOGS on the buffers detectors sample. printf stays so
+        the daemon's own stdout capture still works and arguments are used. */
+#ifdef NDEBUG
+#define LOGI(...) do { printf(__VA_ARGS__); } while (0)
+#define LOGW(...) do { printf(__VA_ARGS__); } while (0)
+#define LOGE(...) do { printf(__VA_ARGS__); } while (0)
+#else
 #define LOGI(...) do {                                         \
   __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__); \
   printf(__VA_ARGS__);                                         \
@@ -38,6 +46,7 @@
   __android_log_print(ANDROID_LOG_ERROR , LOG_TAG, __VA_ARGS__); \
   printf(__VA_ARGS__);                                           \
 } while (0)
+#endif
 
 #define ASSURE_SIZE_WRITE(area_name, subarea_name, sent_size, expected_size, return_type)                        \
   if (sent_size != (ssize_t)(expected_size)) {                                                                   \

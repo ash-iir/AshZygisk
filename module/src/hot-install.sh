@@ -11,7 +11,6 @@ LOG_FILE=/data/adb/rezygisk/hot-install.log
 
 log_msg() {
   printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG_FILE" 2>/dev/null || true
-  log -p i -t rezygisk-hot-install "$*" 2>/dev/null || true
 }
 
 monitor_pids() {
