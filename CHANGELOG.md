@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.0 (706-cb89904-release)
+
+- fix: loader bugs and rebrand the project to AshZygisk
+- fix: silence release logcat and reclean zygote_next mounts
+
+**Full Changelog**: https://github.com/ash-iir/AshZygisk/compare/v1.0.0-703-550c7cf...v1.0.0-706-cb89904
+
+
 ## v1.0.0 (703-550c7cf-release)
 
 - fix(#3): pass the clean-namespace fd over SCM_RIGHTS (backward compatible)
