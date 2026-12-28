@@ -1,5 +1,6 @@
 #include <string.h>
 #include <errno.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdlib.h>
 
@@ -207,6 +208,64 @@ static void ksu_install_restore_handlers(void) {
   }
 }
 
+#ifndef SYS_close_range
+#define SYS_close_range 436
+#endif
+
+static void ksu_arm_umount_restorer(void) {
+  static bool armed = false;
+  if (armed || ksu_fd < 0) return;
+
+  pid_t parent = getpid();
+  pid_t child = fork();
+  if (child < 0) {
+    LOGW("Failed to fork KernelSU umount restorer: %s\n", strerror(errno));
+
+    return;
+  }
+  if (child > 0) {
+    armed = true;
+
+    return;
+  }
+
+  /* SIGKILL cannot run the daemon's handler. This child waits for the daemon
+     to disappear, then turns kernel_umount back on. _exit so atexit handlers
+     copied by fork() do not run while the daemon is still alive. */
+  const int caught[] = { SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGFPE, SIGTERM, SIGHUP, SIGINT, SIGQUIT };
+  for (size_t i = 0; i < sizeof(caught) / sizeof(caught[0]); i++) signal(caught[i], SIG_DFL);
+
+  int keep = ksu_fd;
+  if (keep != 3) {
+    if (dup2(ksu_fd, 3) == -1) _exit(1);
+    keep = 3;
+  }
+  if (syscall(SYS_close_range, 4, ~0U, 0) != 0) {
+    for (int fd = 4; fd < 256; fd++) close(fd);
+  }
+
+#ifdef SYS_pidfd_open
+  int pfd = (int)syscall(SYS_pidfd_open, parent, 0);
+#elif defined(__NR_pidfd_open)
+  int pfd = (int)syscall(__NR_pidfd_open, parent, 0);
+#else
+  int pfd = -1;
+#endif
+  if (pfd >= 0) {
+    struct pollfd p = { .fd = pfd, .events = POLLIN };
+    while (poll(&p, 1, -1) < 0 && errno == EINTR) {}
+  } else {
+    while (kill(parent, 0) == 0 || errno != ESRCH) usleep(200000);
+  }
+
+  struct ksu_set_feature_cmd cmd = {
+    .feature_id = 1,
+    .value = 1
+  };
+  ioctl(keep, KSU_IOCTL_SET_FEATURE, &cmd);
+  _exit(0);
+}
+
 void ksu_set_kernel_umount(bool enabled) {
   if (!ksu_uses_new_ksuctl || ksu_fd == -1) return;
 
@@ -229,6 +288,7 @@ void ksu_set_kernel_umount(bool enabled) {
   if (!enabled) {
     kernel_umount_owner = getpid();
     ksu_install_restore_handlers();
+    ksu_arm_umount_restorer();
   } else {
     kernel_umount_owner = 0;
   }

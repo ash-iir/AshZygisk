@@ -536,7 +536,20 @@ static void hook_jni_methods(JNIEnv *env, const char *clz, JNINativeMethod *meth
     return;
   }
 
-  JNINativeMethod hooks[32];
+  if (numMethods <= 0) {
+    (*env)->DeleteLocalRef(env, clazz);
+
+    return;
+  }
+
+  JNINativeMethod *hooks = calloc((size_t)numMethods, sizeof(JNINativeMethod));
+  if (!hooks) {
+    LOGE("Cannot allocate JNI hook list for %s", clz);
+    for (int i = 0; i < numMethods; i++) methods[i].fnPtr = NULL;
+    (*env)->DeleteLocalRef(env, clazz);
+
+    return;
+  }
   size_t hooks_count = 0;
 
   for (int i = 0; i < numMethods; i++) {
@@ -581,8 +594,8 @@ static void hook_jni_methods(JNIEnv *env, const char *clz, JNINativeMethod *meth
          with no ArtMethod) was silently not registered, yet its fnPtr was still
          replaced with the original -- the module was told the hook succeeded.
          Report it as not hooked (fnPtr = NULL) instead. */
-    if (!art_method || hooks_count >= sizeof(hooks) / sizeof(hooks[0])) {
-      LOGE("Cannot hook %s %s%s", clz, nm->name, art_method ? ": too many methods" : ": no ArtMethod");
+    if (!art_method) {
+      LOGE("Cannot hook %s %s: no ArtMethod", clz, nm->name);
       nm->fnPtr = NULL;
 
       (*env)->DeleteLocalRef(env, method);
@@ -603,6 +616,7 @@ static void hook_jni_methods(JNIEnv *env, const char *clz, JNINativeMethod *meth
   }
 
   if (hooks_count == 0) {
+    free(hooks);
     (*env)->DeleteLocalRef(env, clazz);
 
     return;
@@ -616,6 +630,7 @@ static void hook_jni_methods(JNIEnv *env, const char *clz, JNINativeMethod *meth
     LOGE("Failed to register native hooks for %s", clz);
   }
 
+  free(hooks);
   (*env)->DeleteLocalRef(env, clazz);
 }
 
@@ -810,13 +825,9 @@ static void initialize_jni_hook(void) {
            dlopen(NULL) -- a handle to the main program, not libnativehelper. */
       if (!map->path || !strstr(map->path, "/libnativehelper.so")) continue;
 
-      /* TODO: Add RTLD_NOLOAD? */
-      void *handle = dlopen(map->path, RTLD_LAZY);
-      if (!handle) {
-        LOGE("Failed to dlopen %s: %s", map->path, dlerror());
-
-        break;
-      }
+      /* RTLD_NOLOAD: the library is already mapped. A plain dlopen() can pull in a second copy. */
+      void *handle = dlopen(map->path, RTLD_LAZY | RTLD_NOLOAD);
+      if (!handle) continue;
 
       get_created_java_vms = (jint (*)(JavaVM **, jsize, jsize *))dlsym(handle, "JNI_GetCreatedJavaVMs");
       dlclose(handle);

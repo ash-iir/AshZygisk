@@ -22,7 +22,7 @@ async function _execPtraceCtl(action) {
 async function _getMonitorInfo() {
   const stateCmd = await exec('/system/bin/cat /data/adb/rezygisk/state.json')
   if (stateCmd.errno !== 0) {
-    toast('Error getting state of ReZygisk!')
+    toast('Error getting state of AshZygisk!')
 
     return null;
   }

@@ -87,7 +87,7 @@
 			"moduleLicense": "Giấy phép bản quyền mô-đun",
 			"anonymousMemory": {
 				"title": "Bộ nhớ ẩn danh",
-				"description": "Nạp ReZygisk và mô-đun vào bộ nhớ ẩn danh để ẩn đường dẫn tệp trong maps. Khởi động lại để áp dụng."
+				"description": "Nạp AshZygisk và mô-đun vào bộ nhớ ẩn danh để ẩn đường dẫn tệp trong maps. Khởi động lại để áp dụng."
 			},
 			"cleanZygoteNext": {
 				"title": "Dọn mount của zygote_next (Android 17+)",

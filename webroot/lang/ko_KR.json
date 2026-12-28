@@ -87,7 +87,7 @@
 			"moduleLicense": "모듈 라이선스",
 			"anonymousMemory": {
 				"title": "익명 메모리",
-				"description": "ReZygisk와 모듈을 익명 메모리에 로드해 maps에서 파일 경로를 숨깁니다. 재부팅 후 적용됩니다."
+				"description": "AshZygisk와 모듈을 익명 메모리에 로드해 maps에서 파일 경로를 숨깁니다. 재부팅 후 적용됩니다."
 			},
 			"cleanZygoteNext": {
 				"title": "zygote_next 마운트 정리 (Android 17+)",

@@ -87,7 +87,7 @@
 			"moduleLicense": "Module License",
 			"anonymousMemory": {
 				"title": "Anonymous memory",
-				"description": "Load ReZygisk and modules into anonymous memory to hide file paths in maps. Reboot to apply."
+				"description": "Load AshZygisk and modules into anonymous memory to hide file paths in maps. Reboot to apply."
 			},
 			"cleanZygoteNext": {
 				"title": "Clean zygote_next mounts (Android 17+)",

@@ -87,7 +87,7 @@
 			"moduleLicense": "Modül Lisansı",
 			"anonymousMemory": {
 				"title": "Anonim bellek",
-				"description": "ReZygisk ve modülleri anonim belleğe yükleyerek maps içindeki dosya yollarını gizler. Uygulamak için yeniden başlatın."
+				"description": "AshZygisk ve modülleri anonim belleğe yükleyerek maps içindeki dosya yollarını gizler. Uygulamak için yeniden başlatın."
 			},
 			"cleanZygoteNext": {
 				"title": "zygote_next bağlamalarını temizle (Android 17+)",

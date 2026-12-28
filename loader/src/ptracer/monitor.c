@@ -152,6 +152,7 @@ static bool unmount_root_mounts_in_current_ns(void) {
   FILE *fp = fopen("/proc/self/mountinfo", "r");
   if (!fp) return false;
 
+  bool truncated = false;
   char **targets = NULL;
   size_t count = 0;
   char line[PATH_MAX];
@@ -204,12 +205,16 @@ static bool unmount_root_mounts_in_current_ns(void) {
     if (!should_unmount) continue;
 
     char *tgt = strndup(line + tgt_s, tgt_len);
-    if (!tgt) continue;
+    if (!tgt) {
+      truncated = true;
+      break;
+    }
 
     char **tmp = realloc(targets, (count + 1) * sizeof(char *));
     if (!tmp) {
       free(tgt);
-      continue;
+      truncated = true;
+      break;
     }
     targets = tmp;
     targets[count++] = tgt;
@@ -217,17 +222,19 @@ static bool unmount_root_mounts_in_current_ns(void) {
 
   fclose(fp);
 
+  size_t failed = 0;
   for (size_t i = count; i > 0; i--) {
     if (umount2(targets[i - 1], MNT_DETACH) == 0) {
       LOGI("zygote_next: unmounted %s", targets[i - 1]);
     } else if (errno != ENOENT && errno != EINVAL) {
       LOGW("zygote_next: umount %s failed: %s", targets[i - 1], strerror(errno));
+      failed++;
     }
     free(targets[i - 1]);
   }
   free(targets);
 
-  return true;
+  return failed == 0 && !truncated;
 }
 
 static bool unshare_stopped_zygote_next(pid_t pid) {

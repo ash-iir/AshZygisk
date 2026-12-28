@@ -87,7 +87,7 @@
 			"moduleLicense": "Lisensi Modul",
 			"anonymousMemory": {
 				"title": "Memori anonim",
-				"description": "Muat ReZygisk dan modul ke memori anonim untuk menyembunyikan jalur file di maps. Mulai ulang untuk menerapkan."
+				"description": "Muat AshZygisk dan modul ke memori anonim untuk menyembunyikan jalur file di maps. Mulai ulang untuk menerapkan."
 			},
 			"cleanZygoteNext": {
 				"title": "Bersihkan mount zygote_next (Android 17+)",

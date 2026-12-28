@@ -87,7 +87,7 @@
 			"moduleLicense": "模块许可证",
 			"anonymousMemory": {
 				"title": "匿名内存",
-				"description": "将 ReZygisk 和模块加载到匿名内存，隐藏 maps 中的文件路径。重启后生效。"
+				"description": "将 AshZygisk 和模块加载到匿名内存，隐藏 maps 中的文件路径。重启后生效。"
 			},
 			"cleanZygoteNext": {
 				"title": "清理 zygote_next 挂载 (Android 17+)",

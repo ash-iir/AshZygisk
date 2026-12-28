@@ -87,7 +87,7 @@
 			"moduleLicense": "Modul Lizenz",
 			"anonymousMemory": {
 				"title": "Anonymer Speicher",
-				"description": "ReZygisk und Module in anonymen Speicher laden, um Dateipfade in maps zu verbergen. Neustart zum Anwenden."
+				"description": "AshZygisk und Module in anonymen Speicher laden, um Dateipfade in maps zu verbergen. Neustart zum Anwenden."
 			},
 			"cleanZygoteNext": {
 				"title": "zygote_next-Mounts bereinigen (Android 17+)",

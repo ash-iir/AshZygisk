@@ -1,16 +1,14 @@
-# ReZygisk
+# AshZygisk
 
 [Español(Argentina)](/READMEs/README_es-AR.md)|[Bahasa Indonesia](/READMEs/README_id-ID.md)|[Português Brasileiro](/READMEs/README_pt-BR.md)|[Українська](/READMEs/README_uk-UA.md)|[Tiếng Việt](/READMEs/README_vi-VN.md)|[فارسی](/READMEs/README_fa-IR.md)|[简体中文](/READMEs/README_zh-CN.md)
 
-ReZygisk is a fork of Zygisk Next, a standalone implementation of Zygisk, providing Zygisk API support for KernelSU, APatch and Magisk.
+AshZygisk is Ash's build of a standalone Zygisk implementation for KernelSU, APatch and Magisk. The code comes from ReZygisk, a Zygisk Next fork rewritten in C: smaller binaries, and a custom linker so the normal path does not use the system linker.
 
-The codebase has been rewritten to C entirely, bringing not only a much cleaner codebase that is easier to follow, but also a lighter binaries that are also faster. Custom linkers also have been introduced to future-proof ReZygisk against future detections, not using system linker at all in normal circunstances, defeating any linker-based detection.
+The on-device module id stays `rezygisk`. Flashing an update replaces the module you already have. It does not install a second copy.
 
 ## Why?
 
-The latest releases of Zygisk Next are not open-source, reserving entirely the code for its developers. Not only does that limit our ability to contribute to the project, but also impossibilities the audit of the code, which is a major security concern, as Zygisk Next is a module that runs with superuser (root) privileges, having access to the entire system.
-
-The Zygisk Next developers are famous and trusted in the Android community, however, this doesn't mean that the code is not malicious or vulnerable. We (PerformanC) understand they have their reasons to keep the code closed-source, but we believe the contrary.
+This repository is maintained by [Ash](https://github.com/ash-iir). Upstream ReZygisk was published so the Zygisk loader could be audited. This tree keeps that code open and continues the fixes here.
 
 ## Advantages
 
@@ -33,7 +31,7 @@ The Zygisk Next developers are famous and trusted in the Android community, howe
 
 ### 1. Select the right zip
 
-The selection of the build/zip is important, as it will determine how hidden and stable ReZygisk will be. This, however, is not a hard task:
+The selection of the build/zip is important, as it will determine how hidden and stable AshZygisk will be. This, however, is not a hard task:
 
 - `release` should be the one chosen for most cases, it removes app-level logging and offers more optimized binaries.
 - `debug`, however, offers the opposite, with heavy logging and no optimizations, For this reason, **you should only use it for debugging purposes** and **when obtaining logs for creating an Issue**.
@@ -47,15 +45,15 @@ After choosing the right build, you should flash it using your current root mana
 After flashing, check the installation logs to ensure there are no errors, and if everything is fine, you can reboot your device.
 
 > [!WARNING]
-> Magisk users should disable built-in Zygisk, as it will conflict with ReZygisk. This can be done by going to the `Settings` section of Magisk and disabling the `Zygisk` option.
+> Magisk users should disable built-in Zygisk, as it will conflict with AshZygisk. This can be done by going to the `Settings` section of Magisk and disabling the `Zygisk` option.
 
 ### 3. Verify the installation
 
-After rebooting, you can verify if ReZygisk is working properly by checking the module description in the `Modules` section of your root manager. The description should indicate that the necessary daemons are running. For example, if your environment supports both 64-bit and 32-bit, it should look similar to this: `[Monitor: ✅, ReZygisk 64-bit: ✅, ReZygisk 32-bit: ✅] Standalone implementation of Zygisk.` With stealth on, the monitor shows `✅(detached)`.
+After rebooting, you can verify if AshZygisk is working properly by checking the module description in the `Modules` section of your root manager. The description should indicate that the necessary daemons are running. For example, if your environment supports both 64-bit and 32-bit, it should look similar to this: `[Monitor: ✅, AshZygisk 64-bit: ✅, AshZygisk 32-bit: ✅] Standalone implementation of Zygisk.` With stealth on, the monitor shows `✅(detached)`.
 
 ## Stealth
 
-Stealth is on by default. On the first install ReZygisk turns on these options, and your later choices are kept across updates:
+Stealth is on by default. On the first install AshZygisk turns on these options, and your later choices are kept across updates:
 
 - `/data/adb/rezygisk_auto_detach_init` — stop tracing `init` once every zygote is injected. Modules keep loading after a soft reboot.
 - `/data/adb/rezygisk_anon_mem` — load from anonymous memory.
@@ -68,28 +66,23 @@ Delete a file to turn that option off. The WebUI home page shows the live state 
 
 ### Modules after a soft reboot
 
-If ReZygisk's monitor starts while a zygote it did not inject is already running, it restarts that zygote once, a few seconds after starting, so modules load again in new apps. This is a quick soft restart of the Android UI. To turn it off, create `/data/adb/rezygisk_no_self_heal`; modules then come back on the next reboot. No module can promise a clean result in every detector; root-manager artifacts are outside ReZygisk's control.
+If AshZygisk's monitor starts while a zygote it did not inject is already running, it restarts that zygote once, a few seconds after starting, so modules load again in new apps. This is a quick soft restart of the Android UI. To turn it off, create `/data/adb/rezygisk_no_self_heal`; modules then come back on the next reboot. No module can promise a clean result in every detector; root-manager artifacts are outside AshZygisk's control.
 
 ## Translation
 
-There are currently two different ways to contribute translations for ReZygisk:
+There are currently two different ways to contribute translations for AshZygisk:
 
 - For translations of the README, you can create a new file in the `READMEs` folder, following the naming convention of `README_<language>.md`, where `<language>` is the language code (e.g., `README_pt-BR.md` for Brazilian Portuguese), and open a pull request to the `main` branch with your changes.
-- For translations of the ReZygisk WebUI, you should first contribute to our [Crowdin](https://crowdin.com/project/rezygisk). Once approved retrieve the `.json` file from there and open a pull request with your changes -- adding the `.json` file to the `webroot/lang` folder and your credits to the `TRANSLATOR.md` file, in alphabetic order.
+- For translations of the AshZygisk WebUI, you should first contribute to our [Crowdin](https://crowdin.com/project/rezygisk). Once approved retrieve the `.json` file from there and open a pull request with your changes -- adding the `.json` file to the `webroot/lang` folder and your credits to the `TRANSLATOR.md` file, in alphabetic order.
 
 ## Support
 
-For any question related to ReZygisk or other PerformanC projects, feel free to join any of the following channels below:
-
-- Discord Channel: [PerformanC](https://discord.gg/uPveNfTuCJ)
-- ReZygisk Telegram Channel: [@rezygisk](https://t.me/rezygisk)
-- PerformanC Telegram Channel: [@performancorg](https://t.me/performancorg)
-- PerformanC Signal Group: [@performanc](https://signal.group/#CjQKID3SS8N5y4lXj3VjjGxVJnzNsTIuaYZjj3i8UhipAS0gEhAedxPjT5WjbOs6FUuXptcT)
+Questions and bug reports go on this repository: [ash-iir/AshZygisk](https://github.com/ash-iir/AshZygisk/issues).
 
 ## Contribution
 
-It is mandatory to follow PerformanC's [Contribution Guidelines](https://github.com/PerformanC/contributing) to contribute to ReZygisk. Following its Security Policy, Code of Conduct, and syntax standard.
+Open a pull request against `main`. Keep the change small and match the style of the file you touch.
 
 ## License
 
-ReZygisk is licensed under [AGPL 3.0](./LICENSE). You can read more about it on [Open Source Initiative](https://opensource.org/licenses/AGPL-3.0).
+AshZygisk is licensed under [AGPL 3.0](./LICENSE). You can read more about it on [Open Source Initiative](https://opensource.org/licenses/AGPL-3.0).

@@ -87,7 +87,7 @@
 			"moduleLicense": "Licença do Módulo",
 			"anonymousMemory": {
 				"title": "Memória anônima",
-				"description": "Carregar o ReZygisk e os módulos em memória anônima para esconder caminhos de arquivos no maps. Reinicie para aplicar."
+				"description": "Carregar o AshZygisk e os módulos em memória anônima para esconder caminhos de arquivos no maps. Reinicie para aplicar."
 			},
 			"cleanZygoteNext": {
 				"title": "Limpar montagens do zygote_next (Android 17+)",

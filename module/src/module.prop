@@ -4,5 +4,5 @@ version=${versionName}
 versionCode=${versionCode}
 author=ash-iir (The PerformanC Organization)
 description=Standalone implementation of Zygisk.
-updateJson=https://raw.githubusercontent.com/ash-iir/ReZygisk/refs/heads/main/update.json
+updateJson=https://raw.githubusercontent.com/ash-iir/AshZygisk/refs/heads/main/update.json
 managedFeatures=kernel_umount

@@ -87,7 +87,7 @@
 			"moduleLicense": "ترخيص الإضافة",
 			"anonymousMemory": {
 				"title": "الذاكرة المجهولة",
-				"description": "تحميل ReZygisk والوحدات في ذاكرة مجهولة لإخفاء مسارات الملفات في maps. أعد التشغيل للتطبيق."
+				"description": "تحميل AshZygisk والوحدات في ذاكرة مجهولة لإخفاء مسارات الملفات في maps. أعد التشغيل للتطبيق."
 			},
 			"cleanZygoteNext": {
 				"title": "تنظيف تحميلات zygote_next (أندرويد 17+)",

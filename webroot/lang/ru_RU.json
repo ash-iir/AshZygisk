@@ -87,7 +87,7 @@
 			"moduleLicense": "Лицензия модуля",
 			"anonymousMemory": {
 				"title": "Анонимная память",
-				"description": "Загружать ReZygisk и модули в анонимную память, чтобы скрыть пути файлов в maps. Нужна перезагрузка."
+				"description": "Загружать AshZygisk и модули в анонимную память, чтобы скрыть пути файлов в maps. Нужна перезагрузка."
 			},
 			"cleanZygoteNext": {
 				"title": "Очистка монтирований zygote_next (Android 17+)",

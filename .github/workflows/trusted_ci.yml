@@ -48,13 +48,13 @@ jobs:
       - name: Upload release
         uses: actions/upload-artifact@v7
         with:
-          path: "build/out/ReZygisk-v*-release.zip"
+          path: "build/out/*-release.zip"
           archive: false
 
       - name: Upload debug
         uses: actions/upload-artifact@v7
         with:
-          path: "build/out/ReZygisk-v*-debug.zip"
+          path: "build/out/*-debug.zip"
           archive: false
 
       # INFO: Publish every successful main build straight to Releases on main.
@@ -66,16 +66,17 @@ jobs:
         run: |
           set -euo pipefail
 
-          REL_ZIP=$(find build/out -maxdepth 1 -name 'ReZygisk-v*-release.zip' -print -quit)
+          REL_ZIP=$(find build/out -maxdepth 1 -name '*-release.zip' -print -quit)
           if [ -z "$REL_ZIP" ]; then
             echo "No release zip produced; skipping release."
             exit 0
           fi
 
           BASE=$(basename "$REL_ZIP")
-          # ReZygisk-<tag>-release.zip  ->  <tag>
-          TAG=${BASE#ReZygisk-}
-          TAG=${TAG%-release.zip}
+          # <ModuleName>-<tag>-release.zip  ->  <tag>
+          STEM=${BASE%-release.zip}
+          TAG=${STEM#*-}
+          NAME=${STEM%%-*}
           echo "Resolved release tag: $TAG"
 
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
@@ -99,13 +100,13 @@ jobs:
           fi
 
           ASSETS=("$REL_ZIP")
-          DBG_ZIP=$(find build/out -maxdepth 1 -name 'ReZygisk-v*-debug.zip' -print -quit || true)
+          DBG_ZIP=$(find build/out -maxdepth 1 -name '*-debug.zip' -print -quit || true)
           [ -n "${DBG_ZIP:-}" ] && ASSETS+=("$DBG_ZIP")
 
           gh release create "$TAG" \
             --repo "$REPO" \
             --target "$GITHUB_SHA" \
-            --title "ReZygisk $TAG" \
+            --title "$NAME $TAG" \
             --notes-file /tmp/notes.md \
             --latest \
             "${ASSETS[@]}"

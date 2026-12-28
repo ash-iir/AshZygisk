@@ -87,7 +87,7 @@
 			"moduleLicense": "モジュールのライセンス",
 			"anonymousMemory": {
 				"title": "匿名メモリ",
-				"description": "ReZygisk とモジュールを匿名メモリに読み込み、maps 上のファイルパスを隠します。再起動で適用。"
+				"description": "AshZygisk とモジュールを匿名メモリに読み込み、maps 上のファイルパスを隠します。再起動で適用。"
 			},
 			"cleanZygoteNext": {
 				"title": "zygote_next のマウントをクリーン化 (Android 17+)",

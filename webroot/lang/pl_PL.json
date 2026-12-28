@@ -87,7 +87,7 @@
 			"moduleLicense": "Licencja modułu",
 			"anonymousMemory": {
 				"title": "Pamięć anonimowa",
-				"description": "Ładuj ReZygisk i moduły do pamięci anonimowej, aby ukryć ścieżki plików w maps. Uruchom ponownie, aby zastosować."
+				"description": "Ładuj AshZygisk i moduły do pamięci anonimowej, aby ukryć ścieżki plików w maps. Uruchom ponownie, aby zastosować."
 			},
 			"cleanZygoteNext": {
 				"title": "Czyść montowania zygote_next (Android 17+)",

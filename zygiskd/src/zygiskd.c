@@ -390,6 +390,44 @@ static int spawn_companion(const char *restrict name, int lib_fd) {
 }
 
 /* WARNING: Dynamic memory based */
+static void notify_controller_modules(struct Context *context) {
+  struct root_impl impl;
+  get_impl(&impl);
+
+  size_t info_len = sizeof(struct rzd_info_payload);
+  for (size_t i = 0; i < context->len; i++) {
+    if (!context->modules[i].name) continue;
+    info_len += strlen(context->modules[i].name) + 1;
+  }
+
+  struct rzd_msg_header *message = malloc(sizeof(struct rzd_msg_header) + info_len);
+  if (message == NULL) {
+    LOGE("Failed allocating module update: %s", strerror(errno));
+
+    return;
+  }
+
+  message->cmd = DAEMON_SET_INFO;
+  message->len = (uint32_t)info_len;
+
+  struct rzd_info_payload *info = (void *)message->data;
+  stringify_root_impl_name(impl, info->impl);
+
+  uint32_t count = 0;
+  char *raw_payload = info->data;
+  for (size_t i = 0; i < context->len; i++) {
+    if (!context->modules[i].name) continue;
+    size_t module_name_len = strlen(context->modules[i].name);
+    memcpy(raw_payload, context->modules[i].name, module_name_len + 1);
+    raw_payload += module_name_len + 1;
+    count++;
+  }
+  info->modules_count = count;
+
+  unix_datagram_sendto(CONTROLLER_SOCKET, message, sizeof(struct rzd_msg_header) + info_len);
+  free(message);
+}
+
 void zygiskd_start(char *restrict argv[]) {
   (void)argv;
   /* INFO: When implementation is None or Multiple, it won't set the values
@@ -897,6 +935,9 @@ void zygiskd_start(char *restrict argv[]) {
 
         memmove(&context.modules[index], &context.modules[index + 1], (context.len - index - 1) * sizeof(struct Module));
         context.len--;
+
+        /* The monitor caches the list it got at startup. Push the new list so the WebUI drops a module that failed to load. */
+        notify_controller_modules(&context);
 
         ret = write_uint8_t(client_fd, 1);
         ASSURE_SIZE_WRITE("RemoveModule", "response", ret, sizeof(uint8_t), break);

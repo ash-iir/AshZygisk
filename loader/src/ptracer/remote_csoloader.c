@@ -480,15 +480,6 @@ static bool resolve_symbol_addr(int fd, const struct elf_dyn_info *info,
   const char *name = &info->strtab[sym.st_name];
   if (!name || !*name) return false;
 
-  /* TODO: In CSOLoader, they're optional. Since it's broken to solve those *ATM*, just bypass. */
-  if (strcmp(name, "__register_frame") == 0 || strcmp(name, "__deregister_frame") == 0) {
-    LOGW("Bypassing resolution of EH frame function: %s", name);
-
-    *out_addr = 0;
-
-    return true;
-  }
-
   /* INFO: Search in DT_NEEDED libraries */
   for (size_t i = 0; i < info->needed_count; i++) {
     const char *mod_path = needed_paths ? needed_paths[i] : NULL;
@@ -518,6 +509,13 @@ static bool resolve_symbol_addr(int fd, const struct elf_dyn_info *info,
 
       return true;
     }
+  }
+
+  /* Undefined weak symbols (libgcc EH frame helpers and the like) may stay 0. */
+  if (((unsigned)sym.st_info >> 4) == STB_WEAK) {
+    *out_addr = 0;
+
+    return true;
   }
 
   LOGE("Failed to resolve external symbol %s", name);
